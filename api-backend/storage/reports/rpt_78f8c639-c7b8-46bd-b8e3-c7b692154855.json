@@ -1,0 +1,79 @@
+{
+  "id": "rpt_78f8c639-c7b8-46bd-b8e3-c7b692154855",
+  "scanId": "scan_96f8c1e5-3b14-45ef-869d-e525d17b5a3d",
+  "projectId": "prj_cf61e847-ff86-4c79-97c0-482ca4bb690f",
+  "userId": "usr_5b401f79-3178-4823-b709-46f1127316df",
+  "issues": [
+    {
+      "id": "ISSUE_001",
+      "name": "OAuth authorization code 교차 사이트 요청 위조(CSRF) - state/PKCE 검증 누락",
+      "description": "문제 코드 스니펫:\nconst exchangeGithubCode = async (code) => {\n  // ...\n  const tokenResponse = await axios.post('https://github.com/login/oauth/access_token', { client_id: config.oauth.githubClientId, client_secret: config.oauth.githubClientSecret, code }, ...);\n}\n설명: exchangeGithubCode 함수는 전달된 authorization code만 받아 교환합니다. OAuth 표준에서는 CSRF 방지용 state 파라미터(또는 PKCE)를 사용해 인가 응답이 실제 사용자 세션에 대한 것인지 검증해야 합니다. 이 검증이 없으면 공격자가 CSRF 방식으로 사용자의 세션에 공격자의 권한을 연결하거나 계정 연결을 유도할 수 있습니다(CWE-352).",
+      "fix_code": "// 전제조건: expectedState는 안전한 서버측 저장소(session, DB 등)에 저장된 값이어야 합니다.\nconst exchangeGithubCode = async (code, receivedState, expectedState) => {\n  if (!config.oauth.githubClientId || !config.oauth.githubClientSecret) {\n    throw new Error('GitHub OAuth 환경 변수가 설정되지 않았습니다.');\n  }\n\n  // CSRF 방지: state 값 검증\n  if (!receivedState || !expectedState || receivedState !== expectedState) {\n    throw new Error('OAuth state 검증에 실패했습니다.');\n  }\n\n  try {\n    const tokenResponse = await axios.post(\n      'https://github.com/login/oauth/access_token',\n      {\n        client_id: config.oauth.githubClientId,\n        client_secret: config.oauth.githubClientSecret,\n        code\n      },\n      {\n        headers: { Accept: 'application/json' },\n        timeout: 10000\n      }\n    );\n    // 기존 로직 계속...\n    const accessToken = tokenResponse.data.access_token;\n    if (!accessToken) {\n      // 민감정보 제외 로그\n      logger.error('GitHub OAuth 토큰 발급 실패: no access_token');\n      throw new Error('GitHub 액세스 토큰 발급에 실패했습니다.');\n    }\n    // ...\n  } catch (err) {\n    logger.error('GitHub OAuth 교환 중 오류', { err: err.message });\n    throw new Error('GitHub 인증 과정에 오류가 발생했습니다.');\n  }\n};",
+      "severity": "High",
+      "file_path": "oauthService.js",
+      "start_line": null,
+      "end_line": null,
+      "confidence": 0.8,
+      "exploit_example": "비파괴 예시: 공격자는 악성 리다이렉트 링크를 만들어 사용자가 클릭하게 한 뒤, 공격자가 보유한 GitHub 코드로 서버의 exchangeGithubCode를 호출해 사용자의 세션에 공격자 계정을 연결할 수 있습니다. (읽기 전용 설명)",
+      "display_meta": {
+        "severity_color": "#ff8a00",
+        "highlight_lines": [
+          1,
+          6
+        ],
+        "fix_color": "#007bff"
+      }
+    },
+    {
+      "id": "ISSUE_002",
+      "name": "민감 정보(액세스 토큰)를 포함한 상세한 로그 출력",
+      "description": "문제 코드 스니펫:\n  if (!accessToken) {\n    logger.error('GitHub OAuth 토큰 발급 실패', { response: tokenResponse.data });\n    throw new Error('GitHub 액세스 토큰 발급에 실패했습니다.');\n  }\n설명: tokenResponse.data에는 access_token 또는 refresh_token 등의 민감 정보가 포함될 수 있습니다. 전체 응답을 로그에 기록하면 로그 저장소나 외부 로깅 시스템을 통해 토큰이 노출될 위험이 있습니다. 토큰은 최소한 마스킹하거나 로그에서 제외해야 합니다.",
+      "fix_code": "// 안전한 로깅: 민감 데이터(예: access_token)를 마스킹\nfunction redactOAuthResponse(resp) {\n  if (!resp || typeof resp !== 'object') return resp;\n  const clone = Object.assign({}, resp);\n  if (clone.access_token) clone.access_token = '[REDACTED]';\n  if (clone.refresh_token) clone.refresh_token = '[REDACTED]';\n  return clone;\n}\n\n// 사용 예시 (기존 위치 대체)\nif (!accessToken) {\n  logger.error('GitHub OAuth 토큰 발급 실패', { response: redactOAuthResponse(tokenResponse.data) });\n  throw new Error('GitHub 액세스 토큰 발급에 실패했습니다.');\n}",
+      "severity": "High",
+      "file_path": "oauthService.js",
+      "start_line": null,
+      "end_line": null,
+      "confidence": 0.9,
+      "display_meta": {
+        "severity_color": "#ff8a00",
+        "fix_color": "#007bff"
+      }
+    },
+    {
+      "id": "ISSUE_003",
+      "name": "Google ID 토큰의 email_verified 미검증으로 인한 신원 신뢰 문제",
+      "description": "문제 코드 스니펫:\n  const payload = ticket.getPayload();\n  if (!payload) { throw new Error(...); }\n  return { email: payload.email, emailVerified: payload.email_verified, ... };\n설명: 토큰에서 email_verified 값을 반환만 하고 신원확인을 거치지 않습니다. 신뢰할 수 있는 이메일을 요구하는 인증 흐름이라면 payload.email_verified가 true인지 엄격히 검증해야 합니다. 그렇지 않으면 검증되지 않은 이메일을 기반으로 계정 등록/연결을 허용해 잘못된 신원을 신뢰할 수 있습니다.",
+      "fix_code": "const verifyGoogleIdToken = async (idToken) => {\n  if (!config.oauth.googleClientId) {\n    throw new Error('GOOGLE_CLIENT_ID 환경 변수가 설정되지 않았습니다.');\n  }\n  const client = getGoogleClient();\n  const ticket = await client.verifyIdToken({ idToken, audience: config.oauth.googleClientId });\n  const payload = ticket.getPayload();\n  if (!payload) {\n    throw new Error('구글 토큰에서 사용자 정보를 가져오지 못했습니다.');\n  }\n\n  // 이메일 검증 필수화\n  if (!payload.email || !payload.email_verified) {\n    throw new Error('구글 토큰 이메일이 확인되지 않았습니다.');\n  }\n\n  return {\n    email: payload.email,\n    emailVerified: payload.email_verified,\n    name: payload.name,\n    picture: payload.picture\n  };\n};",
+      "severity": "Medium",
+      "file_path": "oauthService.js",
+      "start_line": null,
+      "end_line": null,
+      "confidence": 0.85,
+      "display_meta": {
+        "severity_color": "#ffd700",
+        "fix_color": "#007bff"
+      }
+    },
+    {
+      "id": "ISSUE_004",
+      "name": "외부 네트워크 호출(axios) 예외 처리 미흡 - 내부 정보 유출/서비스 중단 위험",
+      "description": "문제 코드 스니펫:\n  const userResponse = await axios.get('https://api.github.com/user', { headers: { Authorization: `Bearer ${accessToken}` }, timeout: 10000 });\n설명: 외부 요청에 대해 try/catch로 에러를 포착하지 않으면 호출자에게 원시 오류가 전파되고(스택/응답 바디 포함) 민감한 내부 정보가 노출될 수 있습니다. 또한 네트워크 장애 시 unhandled rejection으로 프로세스 안정성이 떨어집니다. 외부 호출은 적절히 래핑해 안전한 에러 메시지로 변환해야 합니다.",
+      "fix_code": "// 예시: axios 호출을 래핑한 유틸\nasync function safeGet(url, opts) {\n  try {\n    const res = await axios.get(url, opts);\n    return res;\n  } catch (err) {\n    // 로깅 시 민감정보 및 전체 stack 노출 금지\n    logger.error('외부 API 호출 실패', { url, status: err.response ? err.response.status : 'NO_RESPONSE', message: err.message });\n    throw new Error('외부 인증 제공자와 통신 중 오류가 발생했습니다.');\n  }\n}\n\n// 사용 예시\nconst userResponse = await safeGet('https://api.github.com/user', { headers: { Authorization: `Bearer ${accessToken}`, Accept: 'application/vnd.github+json' }, timeout: 10000 });",
+      "severity": "Medium",
+      "file_path": "oauthService.js",
+      "start_line": null,
+      "end_line": null,
+      "confidence": 0.75,
+      "display_meta": {
+        "severity_color": "#ffd700",
+        "fix_color": "#007bff"
+      }
+    }
+  ],
+  "summary": {
+    "totalIssues": 4,
+    "highSeverity": 2,
+    "recommendation": "High 등급 취약점을 우선적으로 수정하세요."
+  },
+  "generatedAt": "2025-11-28T08:58:07.171Z"
+}

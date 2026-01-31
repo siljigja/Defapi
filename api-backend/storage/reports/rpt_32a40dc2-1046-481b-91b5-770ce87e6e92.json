@@ -1,0 +1,34 @@
+{
+  "id": "rpt_32a40dc2-1046-481b-91b5-770ce87e6e92",
+  "scanId": "scan_203ac413-b877-4c58-b32b-fb160daf9966",
+  "projectId": "prj_50826cae-c9b3-4753-81e2-60742204c749",
+  "userId": "usr_c4df36fc-24d6-4f79-9763-15ee58a45566",
+  "issues": [
+    {
+      "id": "ISSUE-001",
+      "name": "동적 JAR 로딩으로 인한 원격 코드 실행(RCE) 취약",
+      "description": "제공된 코드에서 args[0]로 전달된 파일 URL을 통해 untrusted JAR를 로드하고, args[1]으로 지정된 클래스를 로드한 뒤 init 메서드를 호출한다. 이 구성은 악의적 JAR를 로드하여 임의 코드 실행이 가능하며, 신뢰할 수 없는 플러그인 로딩의 전형적 취약점이다. 공격자는 제어 가능한 JAR를 제공해 시스템에 악의적 동작을 수행할 수 있다. 해결 방향은 화이트리스트 기반 로딩 또는 로딩 자체 제거 등이다.",
+      "fix_code": "// Prerequisites/주석: 입력 경로를 신뢰된 디렉터리로 제한하고, 예외를 명시적으로 처리한다.\n// 이 최소 수정은 user-controlled JAR 로딩을 차단하거나, 화이트리스트로 제한하는 방향으로 작동한다.\n// 필요 시 더 강력한 서명 검증/샌드박스 도입이 권장된다.\npublic class Critical2DynamicJarLoad {\n    public static void main(String[] args) throws Exception {\n        if (args.length < 2) return;\n        String jarPath = args[0];\n        // 화이트리스트 기반 경로 제한: trusted/plugins 디렉터리 내의 JAR만 허용\n        if (jarPath == null || !jarPath.startsWith(\"/trusted/plugins/\")) {\n            System.err.println(\"Untrusted jar path\");\n            return;\n        }\n        if (!jarPath.endsWith(\".jar\")) {\n            System.err.println(\"Invalid jar file\");\n            return;\n        }\n        URLClassLoader loader = new URLClassLoader(new URL[]{ new URL(\"file:\" + jarPath) });\n        Class<?> c = loader.loadClass(args[1]);\n        c.getMethod(\"init\").invoke(null);\n    }\n}\n",
+      "severity": "Critical",
+      "file_path": "Critical2DynamicJarLoad.java",
+      "start_line": 1,
+      "end_line": 29,
+      "confidence": 0.92,
+      "exploit_example": "악의적 JAR를 제어하는 경로를 전달하면, loader.loadClass와 init() 호출을 통해 임의의 코드가 실행될 수 있다.",
+      "display_meta": {
+        "severity_color": "#FF0000",
+        "highlight_lines": [
+          8,
+          18
+        ],
+        "fix_color": "#1E90FF"
+      }
+    }
+  ],
+  "summary": {
+    "totalIssues": 1,
+    "highSeverity": 1,
+    "recommendation": "High 등급 취약점을 우선적으로 수정하세요."
+  },
+  "generatedAt": "2025-12-04T03:07:12.178Z"
+}

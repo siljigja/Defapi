@@ -1,0 +1,73 @@
+{
+  "id": "rpt_02739eb6-3b51-47d7-9e6a-f0a78699e7fb",
+  "scanId": "scan_83d342b9-4137-4fae-aebd-42bed0fe93b2",
+  "projectId": "prj_37bb9332-41f9-4d23-96b1-29bbf5ec0587",
+  "userId": "usr_d38416bf-b015-475b-8a46-e4ae652a0c6f",
+  "issues": [
+    {
+      "id": "ISSUE-001-sqli",
+      "name": "SQL Injection: 사용자 입력을 직접 문자열 결합하여 쿼리 수행 (CWE-89)",
+      "description": "문제 코드 스니펫:\n  const u = req.query.u || '';\n  const p = req.query.p || '';\n  const sql = \"SELECT * FROM users2 WHERE name='\" + u + \"' AND pass='\" + p + \"'\";\n  db.query(sql, (err, rows) => { ... });\n설명: 사용자 제어값(u, p)을 SQL 문자열에 직접 결합하여 전달하고 있습니다. 이는 SQL Injection을 허용하며 인증 우회, 데이터 조회·변조 등의 위험을 초래합니다. (참조: OWASP A03 / CWE-89)",
+      "fix_code": "// 전제: 기존 테이블에는 암호가 해시되어 저장되어 있어야 함(권장: bcrypt 사용).\n// 최소 변경: 파라미터화된 쿼리를 사용하여 SQL Injection 방지\nconst express = require('express');\nconst mysql = require('mysql');\nconst app = express();\nconst db = mysql.createConnection({host:'localhost', user:'root', password:'', database:'app1'});\napp.get('/login22', (req, res) => {\n  const u = req.query.u || '';\n  const p = req.query.p || '';\n  const sql = 'SELECT * FROM users2 WHERE name = ? AND pass = ?';\n  db.query(sql, [u, p], (err, rows) => {\n    if (err) return res.status(500).end('Internal server error');\n    res.send(rows.length ? 'ok' : 'no');\n  });\n});\napp.listen(3022);\n",
+      "severity": "Critical",
+      "file_path": "node_sql_22.js",
+      "start_line": 5,
+      "end_line": 9,
+      "confidence": 0.95,
+      "exploit_example": "/login22?u=%27+OR+%271%27%3D%271& p=anything  (예: ' OR '1'='1 으로 인증 우회 시도 — 읽기 전용 예시)",
+      "display_meta": {
+        "severity_color": "#FF0000",
+        "highlight_lines": [
+          8,
+          9
+        ],
+        "fix_color": "#0000FF"
+      }
+    },
+    {
+      "id": "ISSUE-002-error-leak",
+      "name": "에러 메시지에 DB 내부 정보 노출 (정보 노출)",
+      "description": "문제 코드 스니펫:\n  db.query(sql, (err, rows) => {\n    if (err) return res.status(500).end(err.message);\n    ...\n  });\n설명: 데이터베이스 오류(err.message)를 그대로 클라이언트에 반환하고 있어 스택/스키마/SQL 문법 등 민감한 내부 정보를 노출합니다. 공격자는 이를 이용해 추가 취약점을 확인할 수 있습니다.",
+      "fix_code": "// 로그는 서버측에 남기고, 클라이언트에는 일반화된 메시지만 반환\ndb.query(sql, [u, p], (err, rows) => {\n  if (err) {\n    console.error('DB error on /login22:', err); // 서버 로그에 상세 기록\n    return res.status(500).send('Internal server error');\n  }\n  res.send(rows.length ? 'ok' : 'no');\n});\n",
+      "severity": "Medium",
+      "file_path": "node_sql_22.js",
+      "start_line": 9,
+      "end_line": 11,
+      "confidence": 0.85,
+      "exploit_example": "/login22?u=%27& p=%27  (싱글 쿼트로 SQL 문법 에러 유발 시 서버가 err.message를 반환하면 내부 정보 노출 확인 가능)",
+      "display_meta": {
+        "severity_color": "#FF8C00",
+        "highlight_lines": [
+          10,
+          10
+        ]
+      }
+    },
+    {
+      "id": "ISSUE-003-credentials-in-url",
+      "name": "민감정보(비밀번호)를 URL 쿼리에 노출하여 전달 (정보 유출 위험)",
+      "description": "문제 코드 스니펫:\n  app.get('/login22', (req, res) => {\n    const u = req.query.u || '';\n    const p = req.query.p || '';\n    ...\n  });\n설명: 비밀번호를 GET 쿼리스트링(req.query)으로 전송하면 브라우저 히스토리, 프록시 로그, 웹서버 로그 등에 남아 유출될 수 있습니다. 인증/비밀번호 전송은 POST 바디와 HTTPS를 사용해야 합니다.",
+      "fix_code": "// 전제: express 4.x 이상\nconst express = require('express');\nconst mysql = require('mysql');\nconst app = express();\napp.use(express.json()); // 또는 express.urlencoded({ extended: true })\nconst db = mysql.createConnection({host:'localhost', user:'root', password:'', database:'app1'});\napp.post('/login22', (req, res) => {\n  const u = req.body.u || '';\n  const p = req.body.p || '';\n  const sql = 'SELECT * FROM users2 WHERE name = ? AND pass = ?';\n  db.query(sql, [u, p], (err, rows) => {\n    if (err) { console.error(err); return res.status(500).send('Internal server error'); }\n    res.send(rows.length ? 'ok' : 'no');\n  });\n});\napp.listen(3022);\n// 또한 반드시 TLS(HTTPS)를 적용하여 전송 중 도청을 방지하세요.\n",
+      "severity": "High",
+      "file_path": "node_sql_22.js",
+      "start_line": 5,
+      "end_line": 7,
+      "confidence": 0.8,
+      "exploit_example": "GET /login22?u=alice&p=secret -> URL/로그에 비밀번호가 기록될 수 있음. 대신 POST /login22 with JSON body 사용 권장",
+      "display_meta": {
+        "severity_color": "#FFCC00",
+        "highlight_lines": [
+          5,
+          7
+        ],
+        "fix_color": "#0000FF"
+      }
+    }
+  ],
+  "summary": {
+    "totalIssues": 3,
+    "highSeverity": 2,
+    "recommendation": "High 등급 취약점을 우선적으로 수정하세요."
+  },
+  "generatedAt": "2025-12-01T07:24:03.162Z"
+}

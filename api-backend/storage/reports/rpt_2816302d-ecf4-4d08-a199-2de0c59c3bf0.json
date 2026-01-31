@@ -1,0 +1,33 @@
+{
+  "id": "rpt_2816302d-ecf4-4d08-a199-2de0c59c3bf0",
+  "scanId": "scan_0e85b23c-edf9-49b6-a918-24ec35280f8d",
+  "projectId": "prj_9f8c59f4-cabb-49c4-90a4-66e964fdd1a6",
+  "userId": "usr_3ad07c53-3785-4b7b-8809-f38cf110dbed",
+  "issues": [
+    {
+      "id": "ISSUE-001",
+      "name": "로그에 민감 정보가 노출되는 취약점",
+      "description": "app.post('/login', (req, res) => {\n  console.log(`pw=${req.body.password}`); // logs secret\n  res.send('logging in');\n});\n\n로그인 핸들러에서 req.body.password를 로그에 평문으로 남겨 악의적 접근 시 비밀번호가 노출될 수 있습니다. 로그 파일/모니터링 시스템으로의 유출 위험, 보안 정책 위반 가능성 등이 있습니다. 예제 코드: console.log(`pw=${req.body.password}`);",
+      "fix_code": "// 민감 정보 로그 제거\napp.post('/login', (req, res) => {\n  // 비밀번호를 로그에 기록하지 않습니다.\n  res.send('logging in');\n});",
+      "severity": "High",
+      "file_path": "low3_plain_password_logging.ts",
+      "start_line": 6,
+      "end_line": 6,
+      "confidence": 0.85,
+      "display_meta": {
+        "severity_color": "#ff4500",
+        "highlight_lines": [
+          6,
+          6
+        ],
+        "fix_color": "#1e90ff"
+      }
+    }
+  ],
+  "summary": {
+    "totalIssues": 1,
+    "highSeverity": 1,
+    "recommendation": "High 등급 취약점을 우선적으로 수정하세요."
+  },
+  "generatedAt": "2025-12-03T04:02:01.314Z"
+}

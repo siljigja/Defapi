@@ -1,0 +1,61 @@
+{
+  "id": "rpt_351bc90d-cd54-4f19-a2ef-d4ec49b5e311",
+  "scanId": "scan_15bd746a-4070-468a-a0be-049a5d9af180",
+  "projectId": "prj_cf61e847-ff86-4c79-97c0-482ca4bb690f",
+  "userId": "usr_5b401f79-3178-4823-b709-46f1127316df",
+  "issues": [
+    {
+      "id": "ISSUE-001",
+      "name": "민감한 OAuth 토큰을 로그에 그대로 기록함 (Sensitive Token Logging)",
+      "description": "관련 코드 스니펫:\nconst accessToken = tokenResponse.data.access_token;\nif (!accessToken) {\n  logger.error('GitHub OAuth 토큰 발급 실패', { response: tokenResponse.data });\n  throw new Error('GitHub 액세스 토큰 발급에 실패했습니다.');\n}\n위 코드에서 전체 tokenResponse.data를 로깅하면 access_token, refresh_token 또는 기타 민감한 정보가 로그에 남아 유출 위험이 있습니다. 로그는 외부 저장소로 전송되거나 장기 보관될 수 있어 토큰 탈취로 인한 계정 도용 또는 세션 하이재킹을 초래할 수 있습니다.",
+      "fix_code": "/* 전제: logger는 객체를 안전하게 직렬화 가능해야 함. 토큰 등 민감값을 마스킹하여 로깅합니다. */\nconst accessToken = tokenResponse.data && tokenResponse.data.access_token;\nif (!accessToken) {\n  const safeResponse = { ...tokenResponse.data };\n  if (safeResponse && safeResponse.access_token) safeResponse.access_token = '[REDACTED]';\n  if (safeResponse && safeResponse.refresh_token) safeResponse.refresh_token = '[REDACTED]';\n  logger.error('GitHub OAuth 토큰 발급 실패', { response: safeResponse });\n  throw new Error('GitHub 액세스 토큰 발급에 실패했습니다.');\n}",
+      "severity": "High",
+      "file_path": "oauthService.js",
+      "start_line": null,
+      "end_line": null,
+      "confidence": 0.9,
+      "exploit_example": "비파괴 예: 토큰 발급 실패 경로를 유도한 뒤(예: 잘못된 code 전달) 로그에서 access_token이 기록되는지 확인(읽기 전용). 실제 토큰을 재사용하려 하지 마십시오.",
+      "display_meta": {
+        "severity_color": "#ff4500",
+        "fix_color": "#1e90ff"
+      }
+    },
+    {
+      "id": "ISSUE-002",
+      "name": "검증되지 않은 GitHub 이메일을 신뢰함 (Unverified Email Acceptance)",
+      "description": "관련 코드 스니펫:\nconst primaryEmail =\n  userResponse.data.email ||\n  emails.find((item) => item.primary && item.verified)?.email ||\n  emails.find((item) => item.verified)?.email;\n현재 구현은 userResponse.data.email을 우선 사용하므로 공개(public)된 이메일이지만 검증되지 않았을 경우 (verified=false) 계정 연결 혼동 또는 계정 도용으로 이어질 수 있습니다. 이메일 기반 식별을 할 때는 verified=true 인 이메일만 신뢰해야 합니다.",
+      "fix_code": "/* 전제: Github API /user/emails 호출은 이미 수행됨 (emailResponse). 검증된(verified) 이메일만 사용합니다. */\nconst emails = Array.isArray(emailResponse.data) ? emailResponse.data : [];\nconst verifiedEmail = emails.find(item => item.primary && item.verified) || emails.find(item => item.verified);\nif (!verifiedEmail || !verifiedEmail.email) {\n  throw new Error('GitHub 계정에서 검증된 이메일을 찾을 수 없습니다.');\n}\nconst primaryEmail = verifiedEmail.email;\n\nreturn {\n  email: primaryEmail,\n  name: userResponse.data.name || userResponse.data.login,\n  avatarUrl: userResponse.data.avatar_url,\n  login: userResponse.data.login\n};",
+      "severity": "High",
+      "file_path": "oauthService.js",
+      "start_line": null,
+      "end_line": null,
+      "confidence": 0.9,
+      "exploit_example": "비파괴 예: 공개된(verified=false) 이메일이 사용자 프로필에 설정되어 있을 때 해당 이메일로 계정 연동이 되지 않는지 확인(읽기 전용).",
+      "display_meta": {
+        "severity_color": "#ff4500",
+        "fix_color": "#1e90ff"
+      }
+    },
+    {
+      "id": "ISSUE-003",
+      "name": "OAuth 코드 교환 시 state/PKCE 검증 누락 (CSRF/Authorization Code Interception Risk)",
+      "description": "관련 코드 스니펫:\nconst exchangeGithubCode = async (code) => { ... }\n현재 함수는 교환할 code만 받아 즉시 GitHub에 토큰 요청을 수행합니다. OAuth 인증 흐름에서 전달되는 code는 CSRF 공격으로 위조될 수 있으므로, 'state' 파라미터 검증 또는 PKCE 검증을 통해 요청 출처와 일치 여부를 확인해야 합니다.",
+      "fix_code": "/* 전제: 클라이언트로부터 전달된 state는 세션 또는 DB에 저장된 값과 대조해야 함(예: sessionStore). 아래는 최소 유효성 예시입니다. */\nasync function validateState(state) {\n  // TODO: 실제 구현에서는 session/DB에서 state를 조회하여 검증\n  // 예: return await sessionStore.validateState(state);\n  return !!state; // 임시: 실제 환경에서는 항상 불충분하므로 반드시 세션 검증을 구현하세요.\n}\n\nconst exchangeGithubCode = async ({ code, state }) => {\n  if (!await validateState(state)) {\n    throw new Error('Invalid or missing OAuth state parameter. 인증 요청이 의심됩니다.');\n  }\n  // 기존 코드 계속: token 교환, 사용자 조회 등\n};",
+      "severity": "Medium",
+      "file_path": "oauthService.js",
+      "start_line": null,
+      "end_line": null,
+      "confidence": 0.6,
+      "display_meta": {
+        "severity_color": "#ffa500",
+        "fix_color": "#1e90ff"
+      }
+    }
+  ],
+  "summary": {
+    "totalIssues": 3,
+    "highSeverity": 2,
+    "recommendation": "High 등급 취약점을 우선적으로 수정하세요."
+  },
+  "generatedAt": "2025-11-28T08:52:54.748Z"
+}

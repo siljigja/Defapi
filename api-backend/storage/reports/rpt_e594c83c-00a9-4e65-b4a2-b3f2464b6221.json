@@ -1,0 +1,52 @@
+{
+  "id": "rpt_e594c83c-00a9-4e65-b4a2-b3f2464b6221",
+  "scanId": "scan_7061e5ca-50cc-4f62-8ea0-cdf94f1d4296",
+  "projectId": "prj_57c74e08-1117-42ae-9e17-f8b72e1a1eb8",
+  "userId": "usr_260fc8fa-42fc-4635-949e-8e1ec90bf597",
+  "issues": [
+    {
+      "id": "SQLI-01",
+      "name": "SQL Injection 취약점: 문자열 연결로 인한 쿼리 구성",
+      "description": "사용자 입력을 문자열 연결로 SQL 쿼리에 주입할 수 있어 비인가된 데이터 조회/손상이 가능하다. 공격자는 username에 특수문자나 악의적 payload를 주입해 쿼리의 구조를 바꿀 수 있다. 예제는 Statement를 사용해 쿼리 문자열을 직접 구성하므로 취약점이 쉽게 발생한다. 데이터베이스 권한이 높으면 피해가 커진다. 이 취약점은 보통 문자열 연결로 쿼리를 구성하는 패턴에서 발견된다. 권장: PreparedStatement로 파라미터를 바인딩하고 입력값을 쿼리와 분리한다. 또한 입력값 검증과 최소 권한 원칙을 적용한다.",
+      "fix_code": "// SQL injection 방지: PreparedStatement 사용\nString query = \"SELECT * FROM users WHERE username = ?\";\nPreparedStatement pstmt = conn.prepareStatement(query);\npstmt.setString(1, userInput);\nResultSet rs = pstmt.executeQuery();",
+      "severity": "High",
+      "file_path": "index.js",
+      "start_line": 9,
+      "end_line": 9,
+      "confidence": 0.85,
+      "display_meta": {
+        "severity_color": "#e74c3c",
+        "highlight_lines": [
+          9,
+          9
+        ],
+        "fix_color": "#2e86de"
+      }
+    },
+    {
+      "id": "CRED-01",
+      "name": "하드코딩된 데이터베이스 자격증명",
+      "description": "데이터베이스 접속 정보가 소스 코드에 하드코딩되어 있다. 소스가 유출되면 자격증명이 즉시 노출되어 악용될 수 있다. 이는 개발 및 운영 환경 간의 이식성을 떨어뜨리고, 비밀 관리 원칙을 위반한다. 운영 환경에서의 자격증명은 환경 변수나 구성 관리 시스템, 비밀 관리 서비스로부터 주입하는 것이 권장된다. 이 코드의 예시는 로컬 데이터베이스에 대한 root/1234 자격증명을 직접 포함한다.",
+      "fix_code": "// Hardcoded credentials 제거: 환경변수에서 로드\nString dbUrl = System.getenv(\"DB_URL\");\nString dbUser = System.getenv(\"DB_USER\");\nString dbPass = System.getenv(\"DB_PASS\");\nConnection conn = DriverManager.getConnection(dbUrl, dbUser, dbPass);",
+      "severity": "High",
+      "file_path": "index.js",
+      "start_line": 6,
+      "end_line": 6,
+      "confidence": 0.72,
+      "display_meta": {
+        "severity_color": "#e74c3c",
+        "highlight_lines": [
+          6,
+          6
+        ],
+        "fix_color": "#2e86de"
+      }
+    }
+  ],
+  "summary": {
+    "totalIssues": 2,
+    "highSeverity": 2,
+    "recommendation": "High 등급 취약점을 우선적으로 수정하세요."
+  },
+  "generatedAt": "2025-12-04T03:41:17.679Z"
+}

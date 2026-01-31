@@ -1,0 +1,34 @@
+{
+  "id": "rpt_d8b7db78-8e9e-4de4-a18d-f241139101e0",
+  "scanId": "scan_c031d9fa-d3a8-46b4-b5a1-fb3a27dc94b6",
+  "projectId": "prj_50826cae-c9b3-4753-81e2-60742204c749",
+  "userId": "usr_c4df36fc-24d6-4f79-9763-15ee58a45566",
+  "issues": [
+    {
+      "id": "ISSUE_SSL_VERIF_BYPASS",
+      "name": "SSL/TLS 인증서 검증 우회",
+      "description": "코드가 SSL 인증서 검증을 우회하도록 TrustManager를 임의로 구현하고 hostname verifier를 무력화합니다. 이로 인해 MITM(중간자) 공격에 취약해 데이터 도청·변조 가능성이 커집니다. 운영 환경에서는 기본 인증 검증이 필요하며, 인증서 유효성 검사와 호스트네임 검증을 비활성화하지 않아야 합니다. 위험은 서버와의 TLS 연결이 신뢰된 인증서로만 이루어져야 한다는 기본 보안 원칙을 위반하는 점에 있습니다. 예시로, checkServerTrusted를 빈 구현하고 setDefaultHostnameVerifier를 true로 설정하는 패턴이 포함되어 있습니다.",
+      "fix_code": "// 보안 수정안: 기본 TLS 검증을 사용하도록 수정\n// 최소 수정: 커스텀 TrustManager 제거 및 hostname verifier 비활성화 제거\nimport javax.net.ssl.*;\n\npublic class Critical3TrustAllSsl {\n    public static void main(String[] args) throws Exception {\n        SSLContext sc = SSLContext.getInstance(\"TLS\");\n        sc.init(null, null, new java.security.SecureRandom());\n        HttpsURLConnection.setDefaultSSLSocketFactory(sc.getSocketFactory());\n        // 기본 호스트네임 검증 사용(비활성화 제거)\n        System.out.println(\"SSL verification enabled (default).\");\n    }\n}",
+      "severity": "High",
+      "file_path": "Critical3TrustAllSsl.java",
+      "start_line": 1,
+      "end_line": 17,
+      "confidence": 0.92,
+      "exploit_example": "MITM를 통한 트래픽 가로채기 및 데이터 노출 가능성. 비따라진 환경에서의 예시로, 신뢰되지 않는 네트워크에서의 TLS 연결이 위험에 노출됩니다.",
+      "display_meta": {
+        "severity_color": "#FF4500",
+        "highlight_lines": [
+          6,
+          15
+        ],
+        "fix_color": "#1E90FF"
+      }
+    }
+  ],
+  "summary": {
+    "totalIssues": 1,
+    "highSeverity": 1,
+    "recommendation": "High 등급 취약점을 우선적으로 수정하세요."
+  },
+  "generatedAt": "2025-12-04T06:31:46.283Z"
+}

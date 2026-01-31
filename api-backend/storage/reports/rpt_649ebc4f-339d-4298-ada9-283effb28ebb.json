@@ -1,0 +1,29 @@
+{
+  "id": "rpt_649ebc4f-339d-4298-ada9-283effb28ebb",
+  "scanId": "scan_afc24fc1-e132-4466-a0b5-455b59550d5e",
+  "projectId": "prj_50826cae-c9b3-4753-81e2-60742204c749",
+  "userId": "usr_c4df36fc-24d6-4f79-9763-15ee58a45566",
+  "issues": [
+    {
+      "id": "ISSUE-1",
+      "name": "컨텍스트 부족(가정 기반 보고)",
+      "description": "취약점을 확인하기에 입력 컨텍스트가 부족합니다. 더 많은 코드/스펙을 제공해 주세요.",
+      "fix_code": "// 더 많은 코드 스니펫 또는 OpenAPI 문서를 제공하세요.",
+      "severity": "Low",
+      "file_path": "Critical2DynamicJarLoad.java",
+      "start_line": null,
+      "end_line": null,
+      "confidence": 0.25,
+      "display_meta": {
+        "severity_color": "#4caf50",
+        "highlight_lines": []
+      }
+    }
+  ],
+  "summary": {
+    "totalIssues": 1,
+    "highSeverity": 0,
+    "recommendation": "발견된 취약점이 적습니다. 기본 보안 점검을 계속 유지하세요."
+  },
+  "generatedAt": "2025-12-04T07:19:56.788Z"
+}

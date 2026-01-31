@@ -1,0 +1,34 @@
+{
+  "id": "rpt_9ac36dee-b930-4fea-bfe6-3f75e63b443c",
+  "scanId": "scan_1c7125a4-5b8f-468e-a3fd-624629904d5e",
+  "projectId": "prj_50826cae-c9b3-4753-81e2-60742204c749",
+  "userId": "usr_c4df36fc-24d6-4f79-9763-15ee58a45566",
+  "issues": [
+    {
+      "id": "VULN-001",
+      "name": "Untrusted dynamic require leading to potential RCE",
+      "description": "Express 엔드포인트에서 req.query.name으로 모듈을 동적으로 require하여 제3자 입력에 의해 임의의 코드가 실행될 수 있습니다. 경로 탐색 및 비허가 모듈 로딩 위험이 있으며, mod.run()이 호출될 수 있습니다. 악의적 입력은 시스템 명령 실행이나 주요 모듈 파손으로 이어질 수 있습니다.",
+      "fix_code": "const path = require('path');\n// 화이트리스트 기반 플러그인 로딩 예시\nconst allowedPlugins = new Set(['pluginA', 'pluginB']);\n\napp.get('/plugin', (req, res) => {\n  const name = path.basename(req.query.name || ''); // 입력 정규화\n  if (!allowedPlugins.has(name)) {\n    return res.status(400).send('Invalid plugin');\n  }\n  try {\n    const mod = require(`./plugins/${name}.js`);\n    if (typeof mod.run === 'function') mod.run();\n    res.send('loaded');\n  } catch (err) {\n    res.status(500).send('internal_error');\n  }\n});",
+      "severity": "High",
+      "file_path": "critical2_unrestricted_require.js",
+      "start_line": 1,
+      "end_line": 200,
+      "confidence": 0.79,
+      "exploit_example": "GET /plugin?name=../../../../etc/passwd",
+      "display_meta": {
+        "severity_color": "#ff4d4d",
+        "highlight_lines": [
+          3,
+          11
+        ],
+        "fix_color": "#4da6ff"
+      }
+    }
+  ],
+  "summary": {
+    "totalIssues": 1,
+    "highSeverity": 1,
+    "recommendation": "High 등급 취약점을 우선적으로 수정하세요."
+  },
+  "generatedAt": "2025-12-04T03:30:04.876Z"
+}

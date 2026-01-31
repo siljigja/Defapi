@@ -1,0 +1,53 @@
+{
+  "id": "rpt_6e6f5328-b005-4f7a-8322-48c196440eff",
+  "scanId": "scan_e93802a7-ae36-40ad-8321-33665bbc6dec",
+  "projectId": "prj_e2702f83-0f14-4974-afe3-5c8993258b6b",
+  "userId": "usr_af89c19c-e6cb-4a89-bac0-a78b8287a85d",
+  "issues": [
+    {
+      "id": "ISSUE-001",
+      "name": "Use-after-free risk: base::Unretained(this) used in async callback BindOnce",
+      "description": "Code binds a non-owning raw this pointer into an asynchronous callback using base::Unretained(this):\n\n  base::BindOnce(&AllocationRecorderBrowserTest::CrashRendererProcess,\n                 base::Unretained(this)),\n\nIf the test object (this) is destroyed before the callback runs, the callback will invoke a method on a freed object (Use-After-Free, CWE-416). In tests that run async crash/verification flows, delayed execution or teardown races are plausible. This can cause flaky crashes or exploitable behavior in less-isolated environments.",
+      "fix_code": "// Precondition: include header for WeakPtr\n// #include \"base/memory/weak_ptr.h\"\n// Add a WeakPtrFactory member to the test class to safely bind callbacks.\n\nclass AllocationRecorderBrowserTest : public PlatformBrowserTest,\n                                      public testing::WithParamInterface<bool> {\n  // ... existing members ...\n private:\n  base::test::ScopedFeatureList scoped_feature_list_;\n  bool atr_enabled_;\n  // Add the WeakPtrFactory as the last member to ensure correct destruction order.\n  base::WeakPtrFactory<AllocationRecorderBrowserTest> weak_factory_{this};\n};\n\n// When creating the callback, bind the WeakPtr instead of base::Unretained:\nallocation_recorder::testing::\n    VerifyCrashCreatesCrashpadReportWithAllocationRecorderStream(\n        crashpad_database_path,\n        base::BindOnce(&AllocationRecorderBrowserTest::CrashRendererProcess,\n                       weak_factory_.GetWeakPtr()),\n        base::BindOnce(&allocation_recorder::testing::VerifyPayload,\n                       AllocationTraceRecorderEnabled()));",
+      "severity": "High",
+      "file_path": "allocation_recorder_browsertest.cc",
+      "start_line": null,
+      "end_line": null,
+      "confidence": 0.85,
+      "exploit_example": "Non-destructive reproduction: run the test under a race detector or with artificial delays in the verification helper so the test object is torn down before the VerifyCrash* helper invokes the CrashRendererProcess callback; this will result in an invalid memory access/heap-use-after-free.",
+      "display_meta": {
+        "severity_color": "#FF4500",
+        "highlight_lines": [
+          1,
+          1
+        ],
+        "fix_color": "#1E90FF"
+      }
+    },
+    {
+      "id": "ISSUE-002",
+      "name": "Potential sensitive crash dump exposure / insecure temp directory permissions",
+      "description": "The test creates a temporary directory and overrides the crash dumps path to it:\n\n  base::ScopedTempDir temp_dir;\n  ASSERT_TRUE(temp_dir.CreateUniqueTempDir());\n  base::ScopedPathOverride path_holder(chrome::DIR_CRASH_DUMPS,\n                                       crashpad_database_path);\n\nIf the created temporary directory has lax permissions or can be symlinked/raced by local attackers, crash reports written there may be exposed to other users or redirected to sensitive locations (information disclosure). Tests that write crash dumps should ensure the destination directory has restrictive permissions and is not attacker-controllable (TOCTOU/symlink race).",
+      "fix_code": "// POSIX-only minimal mitigation: enforce strict perms on the temp dir and fail if unable to secure it.\n// Precondition: add #include <sys/stat.h> near other includes for POSIX builds.\n\nbase::ScopedTempDir temp_dir;\nASSERT_TRUE(temp_dir.CreateUniqueTempDir());\nconst base::FilePath crashpad_database_path = temp_dir.GetPath();\n\n#if BUILDFLAG(IS_POSIX)\n  // Ensure directory is only accessible to the test process owner (0700).\n  // If chmod fails, abort the test to avoid leaking crash dumps.\n  ASSERT_EQ(0, chmod(crashpad_database_path.value().c_str(), 0700))\n      << \"Failed to secure temp dir permissions; aborting test to avoid leak.\";\n#endif\n\nbase::ScopedPathOverride path_holder(chrome::DIR_CRASH_DUMPS,\n                                     crashpad_database_path);",
+      "severity": "Medium",
+      "file_path": "allocation_recorder_browsertest.cc",
+      "start_line": null,
+      "end_line": null,
+      "confidence": 0.6,
+      "exploit_example": "Non-destructive check: create the temp dir and inspect its permissions (ls -ld) before the test writes reports; if world-readable, other local users could read generated crash dumps.",
+      "display_meta": {
+        "severity_color": "#FFA500",
+        "highlight_lines": [
+          1,
+          1
+        ]
+      }
+    }
+  ],
+  "summary": {
+    "totalIssues": 2,
+    "highSeverity": 1,
+    "recommendation": "High 등급 취약점을 우선적으로 수정하세요."
+  },
+  "generatedAt": "2025-12-01T07:20:21.455Z"
+}

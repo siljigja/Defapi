@@ -1,0 +1,33 @@
+{
+  "id": "rpt_2cd45372-7c16-4dfe-b094-f4b9ba001e1b",
+  "scanId": "scan_202a2805-75a0-42c9-b095-e93a9a64f66b",
+  "projectId": "prj_50826cae-c9b3-4753-81e2-60742204c749",
+  "userId": "usr_c4df36fc-24d6-4f79-9763-15ee58a45566",
+  "issues": [
+    {
+      "id": "ISS-001",
+      "name": "SQL Injection via string concatenation",
+      "description": "주입 가능한 SQL 문자열을 직접 생성하는 코드로 인해 SQL Injection 취약점이 발생합니다. 입력값 args[0], args[1]를 그대로 쿼리 문자열에 삽입하므로 공격자가 임의의 SQL을 주입할 수 있습니다. 예: SELECT * FROM users WHERE name='${args[0]}' AND pass='${args[1]}';. 데이터 노출/무결성 위협이 발생할 수 있습니다.",
+      "fix_code": "import java.sql.PreparedStatement\n\nfun main(args: Array<String>) {\n    if (args.size < 2) return\n    val name = args[0]\n    val pass = args[1]\n    // Assumes a valid JDBC Connection named 'conn' is available\n    val sql = \"SELECT * FROM users WHERE name = ? AND pass = ?\"\n    val stmt: java.sql.PreparedStatement = conn.prepareStatement(sql)\n    stmt.setString(1, name)\n    stmt.setString(2, pass)\n    val rs = stmt.executeQuery()\n    println(\"Query executed securely\")\n}\n",
+      "severity": "High",
+      "file_path": "High1SqlInjection.kt",
+      "start_line": 1,
+      "end_line": 5,
+      "confidence": 0.92,
+      "display_meta": {
+        "severity_color": "#d93025",
+        "highlight_lines": [
+          1,
+          5
+        ],
+        "fix_color": "#1e90ff"
+      }
+    }
+  ],
+  "summary": {
+    "totalIssues": 1,
+    "highSeverity": 1,
+    "recommendation": "High 등급 취약점을 우선적으로 수정하세요."
+  },
+  "generatedAt": "2025-12-04T02:23:03.169Z"
+}

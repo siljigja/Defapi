@@ -1,0 +1,32 @@
+{
+  "id": "rpt_9112173e-8cab-4afa-b3fd-114c95d5c1de",
+  "scanId": "scan_d3bbaab3-07e2-4bc7-b1d9-fb7a23697962",
+  "projectId": "prj_e2702f83-0f14-4974-afe3-5c8993258b6b",
+  "userId": "usr_af89c19c-e6cb-4a89-bac0-a78b8287a85d",
+  "issues": [
+    {
+      "id": "ISSUE-1",
+      "name": "동적 코드 실행(eval) 사용",
+      "description": "다음 코드가 동적 실행을 허용하여 RCE 위험이 있습니다.\neval(code)",
+      "fix_code": "// eval 사용 금지. 안전한 파서/화이트리스트 방식으로 대체\n// 목적이 JSON 처리라면\nconst data = JSON.parse(input);",
+      "severity": "High",
+      "file_path": "calc_38.rb",
+      "start_line": 4,
+      "end_line": 4,
+      "confidence": 0.9,
+      "display_meta": {
+        "severity_color": "#ff8c42",
+        "highlight_lines": [
+          4,
+          4
+        ]
+      }
+    }
+  ],
+  "summary": {
+    "totalIssues": 1,
+    "highSeverity": 1,
+    "recommendation": "High 등급 취약점을 우선적으로 수정하세요."
+  },
+  "generatedAt": "2025-12-01T08:59:44.577Z"
+}

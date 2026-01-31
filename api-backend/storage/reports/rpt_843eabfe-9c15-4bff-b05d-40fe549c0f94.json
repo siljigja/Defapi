@@ -1,0 +1,33 @@
+{
+  "id": "rpt_843eabfe-9c15-4bff-b05d-40fe549c0f94",
+  "scanId": "scan_47bfd1b9-d550-46d0-ac43-c0cda16aa023",
+  "projectId": "prj_50826cae-c9b3-4753-81e2-60742204c749",
+  "userId": "usr_c4df36fc-24d6-4f79-9763-15ee58a45566",
+  "issues": [
+    {
+      "id": "ISSUE-001",
+      "name": "Untrusted input에 의한 ScriptEngine.eval 취약(RCE 위험)",
+      "description": "Java ScriptEngine(nashorn)을 사용해 args[0]를 eng.eval로 실행하는 코드는 외부 입력을 신뢰하지 않고 그대로 수행한다. 공격자는 스크립트에 Java API 접근을 포함한 악성 명령을 주입해 호스트 시스템에 제어를 얻을 수 있다(CWE-94, RCE). Nashorn 엔진은 자바 API 접근 가능성을 제공하므로 위험도가 매우 높다. 취약 코드는 eng.eval(args[0]); 위치에 존재한다. 바람직한 개선은 입력을 화이트리스트로 검증하거나 eval 자체를 제거하는 것.",
+      "fix_code": "import javax.script.*;\nimport java.util.regex.Pattern;\n\npublic class Critical1ScriptEval {\n    public static void main(String[] args) throws Exception {\n        if (args.length == 0) return;\n        String script = args[0];\n        // 화이트리스트: 숫자, 공백, 연산자만 허용하여 무해한 산술식만 평가하도록 제한\n        if (!Pattern.matches(\"[0-9+\\\\-*/().\\\\s]+\", script)) {\n            throw new IllegalArgumentException(\"Unsupported script input\");\n        }\n        ScriptEngine eng = new ScriptEngineManager().getEngineByName(\"nashorn\");\n        eng.eval(script);\n    }\n}\n",
+      "severity": "Critical",
+      "file_path": "Critical1ScriptEval.java",
+      "start_line": 7,
+      "end_line": 7,
+      "confidence": 0.85,
+      "display_meta": {
+        "severity_color": "#FF0000",
+        "highlight_lines": [
+          7,
+          7
+        ],
+        "fix_color": "#1E90FF"
+      }
+    }
+  ],
+  "summary": {
+    "totalIssues": 1,
+    "highSeverity": 1,
+    "recommendation": "High 등급 취약점을 우선적으로 수정하세요."
+  },
+  "generatedAt": "2025-12-04T02:59:03.195Z"
+}

@@ -1,0 +1,33 @@
+{
+  "id": "rpt_7718a02b-24fd-4133-8dcb-d308038882ef",
+  "scanId": "scan_b185ffc3-7c16-418f-8714-c4c0b421c3b2",
+  "projectId": "prj_57c74e08-1117-42ae-9e17-f8b72e1a1eb8",
+  "userId": "usr_260fc8fa-42fc-4635-949e-8e1ec90bf597",
+  "issues": [
+    {
+      "id": "ISSUE-001",
+      "name": "SQL Injection (Unsafe string concatenation with Statement)",
+      "description": "입력값 username를 SQL 질의에 직접 문자열로 삽입하는 방식은 SQL Injection 취약점을 야기한다.\nrequest.getParameter(\"user\")로 외부 입력을 받으며 그 값을 질의문에 문자열로 결합한다.\nSELECT * FROM users WHERE username = '...': 파라미터 바인딩 없이 문자열 연결로 구성될 수 있다.\nStatement stmt = conn.createStatement();와 executeQuery(sql) 호출은 악의적 페이로드에 의해 임의의 SQL이 실행될 수 있다.\n이 취약점은 데이터 누수/변조 위험을 가져온다.\n해결책은 PreparedStatement를 사용하고 파라미터를 바인딩하는 것이다.\n예: 쿼리 템플릿에 ?를 두고, pstmt.setString(1, username);를 사용한다.\n실행 시 rs = pstmt.executeQuery()로 결과를 얻는다.",
+      "fix_code": "// 안전한 예: PreparedStatement 사용\nString sql = \"SELECT * FROM users WHERE username = ?\";\nPreparedStatement pstmt = conn.prepareStatement(sql);\npstmt.setString(1, username);\nResultSet rs = pstmt.executeQuery();",
+      "severity": "High",
+      "file_path": "index.js",
+      "start_line": 1,
+      "end_line": 4,
+      "confidence": 0.85,
+      "display_meta": {
+        "severity_color": "#ff0000",
+        "highlight_lines": [
+          1,
+          2
+        ],
+        "fix_color": "#1e90ff"
+      }
+    }
+  ],
+  "summary": {
+    "totalIssues": 1,
+    "highSeverity": 1,
+    "recommendation": "High 등급 취약점을 우선적으로 수정하세요."
+  },
+  "generatedAt": "2025-12-04T01:41:14.317Z"
+}

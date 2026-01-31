@@ -1,0 +1,33 @@
+{
+  "id": "rpt_3f0ce4a4-30a7-4b59-b1c0-be6aca7cbd46",
+  "scanId": "scan_6612bb34-a4cd-4562-892c-31b4389f567b",
+  "projectId": "prj_57c74e08-1117-42ae-9e17-f8b72e1a1eb8",
+  "userId": "usr_260fc8fa-42fc-4635-949e-8e1ec90bf597",
+  "issues": [
+    {
+      "id": "SQLI_001",
+      "name": "SQL Injection 취약점: 문자열 직접 연결로 인한 쿼리 인젝션",
+      "description": "사용자 입력을 문자열 결합으로 쿼리에 직접 삽입하여 SQL Injection 위험이 있다. \n현 쿼리 생성 방식: String query = \"SELECT * FROM users WHERE username = '\" + userInput + \"'\"; \nStatement를 사용하고 인풋 검증/이스케이프 없이 실행되므로 외부 입력이 쿼리의 의미를 변조할 수 있다. \n영향: 데이터 유출/무단 조회, 권한 상승 가능성. \n권고: PreparedStatement로 매개변수를 바인딩하고 자원 관리를 통해 안전하게 실행하라.",
+      "fix_code": "try (Connection conn = DriverManager.getConnection(\"jdbc:mysql://localhost/test\", \"root\", \"1234\");\n     PreparedStatement pstmt = conn.prepareStatement(\"SELECT * FROM users WHERE username = ?\")) {\n    pstmt.setString(1, userInput);\n    try (ResultSet rs = pstmt.executeQuery()) {\n        while (rs.next()) {\n            System.out.println(\"User: \" + rs.getString(\"username\"));\n        }\n    }\n}",
+      "severity": "High",
+      "file_path": "vuln_code.java",
+      "start_line": 9,
+      "end_line": 11,
+      "confidence": 0.85,
+      "display_meta": {
+        "severity_color": "#FF4500",
+        "highlight_lines": [
+          9,
+          11
+        ],
+        "fix_color": "#1E90FF"
+      }
+    }
+  ],
+  "summary": {
+    "totalIssues": 1,
+    "highSeverity": 1,
+    "recommendation": "High 등급 취약점을 우선적으로 수정하세요."
+  },
+  "generatedAt": "2025-12-04T03:32:40.231Z"
+}

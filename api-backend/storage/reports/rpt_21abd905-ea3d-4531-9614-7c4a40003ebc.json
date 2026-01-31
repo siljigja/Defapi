@@ -1,0 +1,53 @@
+{
+  "id": "rpt_21abd905-ea3d-4531-9614-7c4a40003ebc",
+  "scanId": "scan_273443a4-8063-4240-8617-7b8c42006302",
+  "projectId": "prj_e2702f83-0f14-4974-afe3-5c8993258b6b",
+  "userId": "usr_af89c19c-e6cb-4a89-bac0-a78b8287a85d",
+  "issues": [
+    {
+      "id": "ISSUE_001_eval_rce",
+      "name": "사용자 입력을 eval()로 직접 실행함 — 원격 코드 실행(RCE) 위험 (CWE-94)",
+      "description": "문제 코드 스니펫:\nconst expr = req.query.expr as string;\nconst result = eval(expr);\n\n설명: req.query.expr 값을 검증 없이 eval()에 전달하고 있어 공격자가 임의의 JS 코드를 실행할 수 있습니다. 이는 원격 코드 실행(RCE) 가능성을 열어 서버 탈취, 파일/환경 노출, 권한 상승 등 심각한 보안 침해로 이어질 수 있습니다. 외부 입력은 완전히 신뢰 불가하므로 직접적인 eval() 사용은 금지해야 합니다.",
+      "fix_code": "// Precondition: npm install mathjs\nimport express from 'express';\nimport { evaluate } from 'mathjs';\nconst app = express();\n\napp.get('/calc61', (req, res) => {\n  const expr = String(req.query.expr || '');\n  // 허용 문자: 숫자, 연산자, 괄호, 소수점, 공백\n  if (!/^[0-9+\\-*/().\\s]+$/.test(expr)) {\n    return res.status(400).send('Invalid expression');\n  }\n\n  try {\n    // mathjs의 evaluate는 수식 계산에 적합함\n    const result = evaluate(expr);\n    res.send(String(result));\n  } catch (err) {\n    res.status(400).send('Evaluation error');\n  }\n});\n\napp.listen(9561);\n",
+      "severity": "Critical",
+      "file_path": "calc_eval_61.ts",
+      "start_line": 4,
+      "end_line": 5,
+      "confidence": 0.95,
+      "exploit_example": "비파괴적 예시: GET /calc61?expr=2*3  → 응답: 6  (이 요청은 수식 계산만 수행하지만 동일 취약점으로 악성 코드 실행 가능)",
+      "display_meta": {
+        "severity_color": "#ff0000",
+        "highlight_lines": [
+          4,
+          5
+        ],
+        "fix_color": "#1E90FF"
+      }
+    },
+    {
+      "id": "ISSUE_002_no_rate_limit_auth",
+      "name": "인증/인가 및 요청 제한 미구현 — 남용 및 DoS 위험",
+      "description": "문제 코드 스니펫:\napp.get('/calc61', (req, res) => { ... });\napp.listen(9561);\n\n설명: 해당 엔드포인트는 인증/인가 없이 공개되어 있으며 요청 제한(rate limiting)이나 리소스 사용 제어가 없습니다. 악의적 또는 과도한 요청으로 서비스 거부(DoS) 또는 비용/리소스 남용이 발생할 수 있습니다. 민감한 연산을 제공하는 경우 인증과 요청 제한을 적용해야 합니다.",
+      "fix_code": "// Precondition: npm install express-rate-limit\nimport express from 'express';\nimport rateLimit from 'express-rate-limit';\nimport { evaluate } from 'mathjs';\nconst app = express();\n\n// 간단한 IP 기반 rate limit (예시 설정)\nconst limiter = rateLimit({ windowMs: 60_000, max: 30 });\napp.use(limiter);\n\n// (선택) API 키 또는 간단한 토큰 검사 예시\napp.use((req, res, next) => {\n  const apiKey = req.header('x-api-key');\n  if (!apiKey || apiKey !== process.env.CALC_API_KEY) {\n    return res.status(401).send('Unauthorized');\n  }\n  next();\n});\n\napp.get('/calc61', (req, res) => {\n  const expr = String(req.query.expr || '');\n  if (!/^[0-9+\\-*/().\\s]+$/.test(expr)) return res.status(400).send('Invalid expression');\n  try { res.send(String(evaluate(expr))); } catch { res.status(400).send('Evaluation error'); }\n});\n\napp.listen(9561);\n",
+      "severity": "Medium",
+      "file_path": "calc_eval_61.ts",
+      "start_line": 1,
+      "end_line": 8,
+      "confidence": 0.7,
+      "display_meta": {
+        "severity_color": "#ff8c00",
+        "highlight_lines": [
+          1,
+          8
+        ],
+        "fix_color": "#1E90FF"
+      }
+    }
+  ],
+  "summary": {
+    "totalIssues": 2,
+    "highSeverity": 1,
+    "recommendation": "High 등급 취약점을 우선적으로 수정하세요."
+  },
+  "generatedAt": "2025-12-01T08:47:49.213Z"
+}

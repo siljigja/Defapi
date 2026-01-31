@@ -1,0 +1,33 @@
+{
+  "id": "rpt_45095f4e-d189-4018-aee4-f299bbee03c1",
+  "scanId": "scan_d102927c-f9ca-4442-b3dd-8ece38234757",
+  "projectId": "prj_50826cae-c9b3-4753-81e2-60742204c749",
+  "userId": "usr_c4df36fc-24d6-4f79-9763-15ee58a45566",
+  "issues": [
+    {
+      "id": "ISSUE-001",
+      "name": "SQL Injection 취약점: 문자열 결합으로 인한 인젝션 위험",
+      "description": "args[0]과 args[1]를 직접 SQL 문자열에 연결하는 방식은 SQL Injection 취약점이다. 입력값에 따라 질의가 변조되며 데이터 노출/변조 위험이 증가한다. 또한 System.out.println으로 쿼리를 출력하는 부분은 정보 노출 위험을 추가한다. 이 취약점은 PreparedStatement를 사용한 파라미터 바인딩으로 해결하는 것이 권장된다.",
+      "fix_code": "import java.sql.Connection;\nimport java.sql.PreparedStatement;\nimport java.sql.ResultSet;\n\n// 전제: 'conn'은 유효한 JDBC Connection 객체다\nString query = \"SELECT * FROM players WHERE name=? AND pass=?\";\ntry (PreparedStatement stmt = conn.prepareStatement(query)) {\n    stmt.setString(1, args[0]);\n    stmt.setString(2, args[1]);\n    try (ResultSet rs = stmt.executeQuery()) {\n        // 결과 처리 로직 추가\n    }\n} catch (Exception e) {\n    // 예외 처리\n}\n",
+      "severity": "High",
+      "file_path": "High1SqlInjection.java",
+      "start_line": 4,
+      "end_line": 5,
+      "confidence": 0.85,
+      "display_meta": {
+        "severity_color": "#ff0000",
+        "highlight_lines": [
+          4,
+          5
+        ],
+        "fix_color": "#0000ff"
+      }
+    }
+  ],
+  "summary": {
+    "totalIssues": 1,
+    "highSeverity": 1,
+    "recommendation": "High 등급 취약점을 우선적으로 수정하세요."
+  },
+  "generatedAt": "2025-12-04T06:39:04.856Z"
+}

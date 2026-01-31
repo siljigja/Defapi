@@ -1,0 +1,33 @@
+{
+  "id": "rpt_53bc888b-ba71-4f0f-a337-5756b832f078",
+  "scanId": "scan_685032e6-4106-4f47-80e3-668e7b80327a",
+  "projectId": "prj_9f8c59f4-cabb-49c4-90a4-66e964fdd1a6",
+  "userId": "usr_3ad07c53-3785-4b7b-8809-f38cf110dbed",
+  "issues": [
+    {
+      "id": "TOKEN_PREDICTABLE_01",
+      "name": "Predictable token generation using Math.random",
+      "description": "Math.random()은 보안상 예측 가능성이 있는 난수 생성기로, 토큰 생성에 부적합합니다. 현재 코드는 Math.random().toString().slice(2, 8)로 토큰을 생성하여 길이도 짧고 무작위성이 떨어집니다. 이로 인해 세션 토큰/일회성 토큰 등 보안 민감한 용도에서 탈취 위험이 있습니다. 보안 모듈의 암호학적 난수 생성을 사용하는 것이 권장됩니다. 예시로는 crypto.randomBytes를 이용한 난수 생성이 있습니다.\n- 현재 코드: const token = Math.random().toString().slice(2, 8);\n- 권고 대안: const token = randomBytes(16).toString('hex');",
+      "fix_code": "import { randomBytes } from 'crypto';\nconst token = randomBytes(16).toString('hex'); // 32-char hex 토큰, 암호학적으로 안전한 난수 생성",
+      "severity": "High",
+      "file_path": "low2_weak_token.ts",
+      "start_line": 1,
+      "end_line": 2,
+      "confidence": 0.85,
+      "display_meta": {
+        "severity_color": "#ff4500",
+        "highlight_lines": [
+          1,
+          2
+        ],
+        "fix_color": "#1e90ff"
+      }
+    }
+  ],
+  "summary": {
+    "totalIssues": 1,
+    "highSeverity": 1,
+    "recommendation": "High 등급 취약점을 우선적으로 수정하세요."
+  },
+  "generatedAt": "2025-12-03T04:24:58.205Z"
+}

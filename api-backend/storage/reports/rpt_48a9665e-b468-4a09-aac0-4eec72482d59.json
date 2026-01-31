@@ -1,0 +1,34 @@
+{
+  "id": "rpt_48a9665e-b468-4a09-aac0-4eec72482d59",
+  "scanId": "scan_0975278a-8c3c-4adf-aed7-c18a3a89767b",
+  "projectId": "prj_9f8c59f4-cabb-49c4-90a4-66e964fdd1a6",
+  "userId": "usr_3ad07c53-3785-4b7b-8809-f38cf110dbed",
+  "issues": [
+    {
+      "id": "VULN_DL_UNTRUSTED_INPUT",
+      "name": "Untrusted dynamic library loading via dlopen from attacker-controlled input",
+      "description": "프로세스가 명령행 인자로 받은 경로를 통해 .so를 dlopen한다. 이는 임의의 코드 실행 가능성을 야기하며 원격 코드 실행(RCE)으로 이어질 수 있다. 입력 경로를 신뢰하지 않고 그대로 로드하면, 악의적 플러그인이 초기화(init) 함수를 통해 프로세스 권한으로 동작할 수 있다. 이 패턴은 CWE-427과 연관될 수 있으며, 화이트리스트 없이 로드하는 것은 심각한 보안 취약점이다. 해결책은 경로를 화이트리스트로 제한하거나 플러그인 매니저를 도입하고, 가능한 경우 정적 로딩을 우선하는 것이다.",
+      "fix_code": "// 최소 수정: 로딩 전에 플러그인 경로를 화이트리스트로 검증\\n#include <string.h>\\n#include <dlfcn.h>\\n#include <stdio.h>\\n#include <stdlib.h>\\n\\nint main(int argc, char **argv) {\\n    if (argc < 2) return 1;\\n    // 화이트리스트 디렉토리 설정\\n    const char *allowed_dir = \"/usr/lib/app/plugins/\";\\n    size_t dir_len = strlen(allowed_dir);\\n    if (strncmp(argv[1], allowed_dir, dir_len) != 0) {\\n        fprintf(stderr, \"Invalid plugin path\\\\n\");\\n        return 1;\\n    }\\n    void *h = dlopen(argv[1], RTLD_NOW);\\n    if (!h) return fprintf(stderr, \"%s\\\\n\", dlerror()), 1;\\n    void (*init)() = dlsym(h, \\\"init\\\");\\n    if (init) init(); // executes attacker code\\n    dlclose(h);\\n    return 0;\\n}",
+      "severity": "Critical",
+      "file_path": "critical2_untrusted_plugin.c",
+      "start_line": 1,
+      "end_line": 12,
+      "confidence": 0.86,
+      "exploit_example": "설명: 공격자가 ./critical2_untrusted_plugin 악성_플러그인.so와 같이 attacker-controlled 경로를 전달하여 init를 실행시키는 방식으로 시도할 수 있다(비파괴적·읽기 전용 시나리오가 아닌 일반적 로딩 시나리오를 가정).",
+      "display_meta": {
+        "severity_color": "#d32f2f",
+        "highlight_lines": [
+          1,
+          12
+        ],
+        "fix_color": "#2f6bd6"
+      }
+    }
+  ],
+  "summary": {
+    "totalIssues": 1,
+    "highSeverity": 1,
+    "recommendation": "High 등급 취약점을 우선적으로 수정하세요."
+  },
+  "generatedAt": "2025-12-03T03:08:06.330Z"
+}

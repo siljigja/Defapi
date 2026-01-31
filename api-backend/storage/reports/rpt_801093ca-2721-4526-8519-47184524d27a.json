@@ -1,0 +1,94 @@
+{
+  "id": "rpt_801093ca-2721-4526-8519-47184524d27a",
+  "scanId": "scan_61d06f92-4fb6-47d2-9e79-a7fff632ced4",
+  "projectId": "prj_cf61e847-ff86-4c79-97c0-482ca4bb690f",
+  "userId": "usr_5b401f79-3178-4823-b709-46f1127316df",
+  "issues": [
+    {
+      "id": "ISSUE-001",
+      "name": "OAuth 인증 코드 검증 누락: state/PKCE 미검증으로 인한 CSRF/코드 도용 위험",
+      "description": "관련 코드 스니펫:\n36 const exchangeGithubCode = async (code) => {\n41   const tokenResponse = await axios.post(\n42     'https://github.com/login/oauth/access_token',\n43     {\n44       client_id: config.oauth.githubClientId,\n45       client_secret: config.oauth.githubClientSecret,\n46       code\n47     },\n설명: 서버가 전달받은 authorization code 만으로 토큰 교환을 수행하며, state 또는 PKCE(code_verifier) 검증 로직이 없습니다. 이로 인해 CSRF(클릭재킹/악성 링크) 또는 공격자가 다른 사용자의 인증 흐름을 가로채어 코드로 토큰을 발급받아 계정 연동을 훔칠 수 있습니다. 서버 측에서 요청자의 세션/저장소에 보관된 state 또는 PKCE 검증값과 비교해야 합니다.",
+      "fix_code": "// 전제: 사용자 로그인 세션/DB에 저장된 expectedState 또는 PKCE(code_verifier)가 있어야 합니다.\n// exchangeGithubCode 함수 시그니처를 변경하여 state (또는 code_verifier) 를 검증합니다.\nconst exchangeGithubCode = async (code, state, expectedState) => {\n  // state 검증 (예: 세션 또는 DB에서 기대값을 조회하여 비교)\n  if (!state || state !== expectedState) {\n    throw new Error('Invalid OAuth state — possible CSRF attempt');\n  }\n\n  // 기존 토큰 교환 로직(생략): axios.post(...) ...\n};\n\n// 호출 예시(전제: 클라이언트에서 받은 state를 세션에 저장해 두었음):\n// const result = await exchangeGithubCode(req.query.code, req.query.state, req.session.oauthState);\n",
+      "severity": "High",
+      "file_path": "oauthService.js",
+      "start_line": 36,
+      "end_line": 52,
+      "confidence": 0.9,
+      "exploit_example": "사용자가 악성 링크(예: https://app.example.com/oauth/callback?code=ATTACKER_CODE)를 클릭하면, state 미검증 시 서버가 해당 코드를 교환하여 공격자가 계정을 연결할 수 있습니다(읽기전용 설명).",
+      "display_meta": {
+        "severity_color": "#FF0000",
+        "highlight_lines": [
+          36,
+          47
+        ],
+        "fix_color": "#2B6CB0"
+      }
+    },
+    {
+      "id": "ISSUE-002",
+      "name": "민감한 토큰/응답을 그대로 로깅함 (정보 유출 위험)",
+      "description": "관련 코드 스니펫:\n54  const accessToken = tokenResponse.data.access_token;\n55  if (!accessToken) {\n56    logger.error('GitHub OAuth 토큰 발급 실패', { response: tokenResponse.data });\n57    throw new Error('GitHub 액세스 토큰 발급에 실패했습니다.');\n설명: tokenResponse.data 전체를 로깅하면 access_token 또는 기타 민감 정보가 로그에 남아 내부자 유출/로그 접근으로 노출될 수 있습니다. 민감 필드는 마스킹하거나 제외하고 로깅해야 합니다.",
+      "fix_code": "// 최소 수정: 민감한 필드(access_token 등)를 제거하거나 마스킹하여 로그에 남깁니다.\nconst safeResponse = Object.assign({}, tokenResponse.data || {});\nif (safeResponse.access_token) safeResponse.access_token = '<redacted>'; // 전제: 로그에 토큰을 남기지 않음\nlogger.error('GitHub OAuth 토큰 발급 실패', { response: safeResponse });\n",
+      "severity": "High",
+      "file_path": "oauthService.js",
+      "start_line": 54,
+      "end_line": 57,
+      "confidence": 0.9,
+      "exploit_example": "민감 토큰이 포함된 로그가 접근 권한이 낮은 위치에 보관되면, 내부자 또는 로그 접근 권한을 가진 공격자가 해당 토큰을 이용해 계정 정보를 열람할 수 있습니다. (설명용, 비파괴)",
+      "display_meta": {
+        "severity_color": "#FF0000",
+        "highlight_lines": [
+          54,
+          56
+        ],
+        "fix_color": "#2B6CB0"
+      }
+    },
+    {
+      "id": "ISSUE-003",
+      "name": "Google ID 토큰의 email_verified 미검증 (검증되지 않은 이메일 수용 위험)",
+      "description": "관련 코드 스니펫:\n20  const ticket = await client.verifyIdToken({\n21    idToken,\n22    audience: config.oauth.googleClientId\n23  });\n28  return {\n29    email: payload.email,\n30    emailVerified: payload.email_verified,\n설명: 토큰에서 email_verified 값을 단순 반환만 하고 검증 필수 조건으로 사용하지 않습니다. 이메일이 검증되지 않은 계정을 수용하면 동일 이메일로 계정 도용(confusion) 또는 권한 부여 오류가 발생할 수 있습니다. 중요한 인증 흐름에서는 email_verified === true 를 요구해야 합니다.",
+      "fix_code": "const payload = ticket.getPayload();\nif (!payload) {\n  throw new Error('구글 토큰에서 사용자 정보를 가져오지 못했습니다.');\n}\n// 이메일 검증 필수화\nif (!payload.email || !payload.email_verified) {\n  throw new Error('Google 계정 이메일이 존재하지 않거나 검증되지 않았습니다.');\n}\nreturn {\n  email: payload.email,\n  emailVerified: true,\n  name: payload.name,\n  picture: payload.picture\n};\n",
+      "severity": "High",
+      "file_path": "oauthService.js",
+      "start_line": 20,
+      "end_line": 33,
+      "confidence": 0.95,
+      "exploit_example": "검증되지 않은 이메일을 허용하면 공격자가 이메일 소유권을 확인하지 않은 계정으로 접근해 다른 사용자와 계정이 혼동될 수 있습니다(설명용).",
+      "display_meta": {
+        "severity_color": "#FF0000",
+        "highlight_lines": [
+          28,
+          31
+        ],
+        "fix_color": "#2B6CB0"
+      }
+    },
+    {
+      "id": "ISSUE-004",
+      "name": "외부 프로필 필드 미검증/미정화 (저장 시 XSS/정보 유출 위험)",
+      "description": "관련 코드 스니펫:\n80  return {\n81    email: primaryEmail,\n82    name: userResponse.data.name || userResponse.data.login,\n83    avatarUrl: userResponse.data.avatar_url,\n84    login: userResponse.data.login\n85  };\n설명: 외부 공급자(구글/깃허브)에서 받은 name, avatarUrl 같은 문자열을 그대로 저장하거나 클라이언트에 반환하면, 후속 렌더링 시 XSS 또는 unexpected content 삽입 가능성이 있습니다. 입력 길이/형식 검증과 적절한 이스케이프/정화가 필요합니다.",
+      "fix_code": "// 간단한 정화 예시(외부 라이브러리 사용 권장: DOMPurify, validator 등)\nconst sanitize = (s) => (typeof s === 'string' ? s.replace(/[<>\"'\\u0000-\\u001F]/g, '') : '');\nreturn {\n  email: primaryEmail,\n  name: sanitize(userResponse.data.name || userResponse.data.login),\n  avatarUrl: sanitize(userResponse.data.avatar_url),\n  login: sanitize(userResponse.data.login)\n};\n",
+      "severity": "Medium",
+      "file_path": "oauthService.js",
+      "start_line": 80,
+      "end_line": 85,
+      "confidence": 0.75,
+      "exploit_example": "공급자가 반환한 name 필드에 HTML/스크립트가 포함되어 있고 이를 클라이언트에서 이스케이프 없이 렌더링하면 XSS가 발생할 수 있습니다(비파괴 설명).",
+      "display_meta": {
+        "severity_color": "#FFA500",
+        "highlight_lines": [
+          80,
+          84
+        ],
+        "fix_color": "#2B6CB0"
+      }
+    }
+  ],
+  "summary": {
+    "totalIssues": 4,
+    "highSeverity": 3,
+    "recommendation": "High 등급 취약점을 우선적으로 수정하세요."
+  },
+  "generatedAt": "2025-11-28T14:29:59.884Z"
+}

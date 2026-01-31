@@ -1,0 +1,34 @@
+{
+  "id": "rpt_0acb822f-a3fe-4da4-bf51-2fa4ef845452",
+  "scanId": "scan_3b9d3b70-c7e3-48bd-892b-319432cb557a",
+  "projectId": "prj_57c74e08-1117-42ae-9e17-f8b72e1a1eb8",
+  "userId": "usr_260fc8fa-42fc-4635-949e-8e1ec90bf597",
+  "issues": [
+    {
+      "id": "ISSUE-001",
+      "name": "SQL Injection via string concatenation",
+      "description": "문자열을 직접 SQL 쿼리에 연결하는 방식으로, 사용자의 입력이 쿼리에 직접 주입됩니다. 예제는 userInput를 쿼리 문자열에 붙여 실행하므로 취약합니다. 공격자는 입력으로 조회 우회나 데이터 노출을 시도할 수 있습니다. 위험도는 데이터베이스 권한에 따라 높습니다. 이 취약점은 CWE-89에 해당합니다.",
+      "fix_code": "// 최소 수정: 파라미터 바인딩 사용\nString query = \"SELECT * FROM users WHERE username = ?\";\nPreparedStatement pstmt = conn.prepareStatement(query);\npstmt.setString(1, userInput);\nResultSet rs = pstmt.executeQuery();",
+      "severity": "Critical",
+      "file_path": "vuln_code.java",
+      "start_line": 9,
+      "end_line": 9,
+      "confidence": 0.9,
+      "exploit_example": "입력으로 ' OR '1'='1 를 전달하면 쿼리가 변조되어 데이터에 접근하려는 시도가 있을 수 있음(읽기 전용 시나리오).",
+      "display_meta": {
+        "severity_color": "#FF0000",
+        "highlight_lines": [
+          9,
+          9
+        ],
+        "fix_color": "#0000FF"
+      }
+    }
+  ],
+  "summary": {
+    "totalIssues": 1,
+    "highSeverity": 1,
+    "recommendation": "High 등급 취약점을 우선적으로 수정하세요."
+  },
+  "generatedAt": "2025-12-04T03:52:05.130Z"
+}

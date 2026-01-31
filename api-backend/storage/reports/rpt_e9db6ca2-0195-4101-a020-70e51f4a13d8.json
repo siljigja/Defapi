@@ -1,0 +1,32 @@
+{
+  "id": "rpt_e9db6ca2-0195-4101-a020-70e51f4a13d8",
+  "scanId": "scan_9c42cab0-579a-4e17-8bfd-4e8d52d6ec62",
+  "projectId": "prj_cf61e847-ff86-4c79-97c0-482ca4bb690f",
+  "userId": "usr_5b401f79-3178-4823-b709-46f1127316df",
+  "issues": [
+    {
+      "id": "1",
+      "name": "Sensitive Data Exposure",
+      "description": "OAuth 클라이언트 ID와 비밀이 코드에 하드코딩되어 있지 않지만, 환경 변수에서 가져오는 방식은 안전하지 않을 수 있습니다. 만약 환경 변수가 노출되면, 공격자는 OAuth 인증을 우회할 수 있습니다. 예를 들어, config.oauth.githubClientId와 config.oauth.githubClientSecret이 노출될 경우, 공격자는 GitHub API에 접근할 수 있습니다.",
+      "fix_code": "// 환경 변수를 안전하게 관리하고, 비밀 정보를 노출하지 않도록 주의합니다.\nconst githubClientId = process.env.GITHUB_CLIENT_ID;\nconst githubClientSecret = process.env.GITHUB_CLIENT_SECRET;\nif (!githubClientId || !githubClientSecret) {\n  throw new Error('GitHub OAuth 환경 변수가 설정되지 않았습니다.');\n}",
+      "severity": "High",
+      "file_path": "oauthService.js",
+      "start_line": 20,
+      "end_line": 20,
+      "confidence": 0.7,
+      "display_meta": {
+        "severity_color": "#FFCC00",
+        "highlight_lines": [
+          20,
+          20
+        ]
+      }
+    }
+  ],
+  "summary": {
+    "totalIssues": 1,
+    "highSeverity": 1,
+    "recommendation": "High 등급 취약점을 우선적으로 수정하세요."
+  },
+  "generatedAt": "2025-11-28T14:19:11.423Z"
+}

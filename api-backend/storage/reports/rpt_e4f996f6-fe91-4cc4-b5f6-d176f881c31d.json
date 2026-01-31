@@ -1,0 +1,33 @@
+{
+  "id": "rpt_e4f996f6-fe91-4cc4-b5f6-d176f881c31d",
+  "scanId": "scan_aa048b9a-9040-42a3-b244-14f973123001",
+  "projectId": "prj_57c74e08-1117-42ae-9e17-f8b72e1a1eb8",
+  "userId": "usr_260fc8fa-42fc-4635-949e-8e1ec90bf597",
+  "issues": [
+    {
+      "id": "ISSUE-001",
+      "name": "SQL Injection via string concatenation",
+      "description": "취약점: 사용자의 입력을 문자열 연결로 SQL에 삽입하여 SQL Injection 위험이 있습니다.\\n아래 예시는 취약한 부분의 핵심 코드입니다.\\nString query = \"SELECT * FROM users WHERE username = '\" + userInput + \"'\";\\nStatement stmt = conn.createStatement();\\nResultSet rs = stmt.executeQuery(query);\\n영향: 인증 우회, 데이터 노출 가능. 수정 권고: PreparedStatement를 사용하고 파라미터 바인딩으로 입력을 분리하십시오.\\n조치 시나리오: try-with-resources를 적용하고, 입력 검증은 최소화해야 합니다.\\n참고: 주석에 경고가 포함되어 있습니다.",
+      "fix_code": "// Minimal fix: use prepared statement and parameter binding\\nString query = \"SELECT * FROM users WHERE username = ?\";\\nPreparedStatement pstmt = conn.prepareStatement(query);\\npstmt.setString(1, userInput);\\nResultSet rs = pstmt.executeQuery();",
+      "severity": "High",
+      "file_path": "vuln_code.java",
+      "start_line": 9,
+      "end_line": 11,
+      "confidence": 0.85,
+      "display_meta": {
+        "severity_color": "#ff4d4d",
+        "highlight_lines": [
+          9,
+          11
+        ],
+        "fix_color": "#80baff"
+      }
+    }
+  ],
+  "summary": {
+    "totalIssues": 1,
+    "highSeverity": 1,
+    "recommendation": "High 등급 취약점을 우선적으로 수정하세요."
+  },
+  "generatedAt": "2025-12-04T03:48:35.516Z"
+}

@@ -1,0 +1,30 @@
+{
+  "id": "rpt_806af7c0-6ed1-403f-b84e-f30e5110cf4a",
+  "scanId": "scan_dbeb7f7a-7e3d-4d9c-bbeb-59a89e730b60",
+  "projectId": "prj_50826cae-c9b3-4753-81e2-60742204c749",
+  "userId": "usr_c4df36fc-24d6-4f79-9763-15ee58a45566",
+  "issues": [
+    {
+      "id": "ISS_SSL_001",
+      "name": "무효화된 SSL 인증서 검증 및 호스트네임 검증 우회",
+      "description": "코드가 X509TrustManager를 통해 모든 인증서를 신뢰하도록 구성하고, HostnameVerifier를 true로 설정하여 호스트 이름 검증을 우회합니다. 이로 인해 MITM 공격에 취약해짐. 시스템의 신뢰 체인이 신뢰되지 않는 경우에도 연결이 허용될 수 있습니다. 위험 사례로는 네트워크 트래픽 가로채기 시 민감한 정보 노출 가능성이 있습니다.",
+      "fix_code": "import javax.net.ssl.*;\nimport java.security.cert.X509Certificate;\n\npublic class Critical3TrustAllSsl {\n    public static void main(String[] args) throws Exception {\n        // 안전한 기본 설정으로 TLS를 초기화합니다. TrustStore를 포함한 기본 검증을 사용\n        SSLContext sc = SSLContext.getInstance(\"TLS\");\n        sc.init(null, null, new java.security.SecureRandom()); // use default trust store\n        HttpsURLConnection.setDefaultSSLSocketFactory(sc.getSocketFactory());\n        // 불필요한 hostname verifier 제거: 기본 검증으로 되돌립니다\n        // HttpsURLConnection.setDefaultHostnameVerifier((h, s) -> true);\n        System.out.println(\"TLS certificate validation is enabled by default\");\n    }\n}\n",
+      "severity": "Critical",
+      "file_path": "Critical3TrustAllSsl.java",
+      "start_line": null,
+      "end_line": null,
+      "confidence": 0.92,
+      "exploit_example": "실제 PoC 코드는 제공하지 않으며, MITM 공격 가능성을 설명하기 위한 비파괴적 시나리오입니다.",
+      "display_meta": {
+        "severity_color": "#FF0000",
+        "fix_color": "#1E90FF"
+      }
+    }
+  ],
+  "summary": {
+    "totalIssues": 1,
+    "highSeverity": 1,
+    "recommendation": "High 등급 취약점을 우선적으로 수정하세요."
+  },
+  "generatedAt": "2025-12-04T07:20:49.264Z"
+}

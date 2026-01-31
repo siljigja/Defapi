@@ -1,0 +1,33 @@
+{
+  "id": "rpt_6a00dd1e-204a-4a30-a8c5-0e77e7e4be2e",
+  "scanId": "scan_0a71fc99-afb1-4da3-a642-853d1ea6cf7f",
+  "projectId": "prj_50826cae-c9b3-4753-81e2-60742204c749",
+  "userId": "usr_c4df36fc-24d6-4f79-9763-15ee58a45566",
+  "issues": [
+    {
+      "id": "ISSUE_SSL_TRUSTALL_001",
+      "name": "SSL/TLS 인증서 검증 우회 및 호스트명 검증 무력화",
+      "description": "코드가 TrustManager를 직접 구현해 모든 인증서를 신뢰하도록 구성하고, HostnameVerifier를 true로 설정해 호스트명 검증을 우회합니다. 이로 인해 중간자 공격(MITM) 등으로 데이터 유출 위험이 커집니다. 위험 요지:\n- checkServerTrusted가 빈 구현으로 모든 인증서를 허용\n- HostnameVerifier를 true로 반환하여 호스트명 검증 우회\n- 시스템 CA_STORE를 통한 자동 검증 대신 수동 우회 로직 사용",
+      "fix_code": "// Minimal fix: stop trusting all certificates and disable hostname verification\nimport javax.net.ssl.SSLContext;\nimport javax.net.ssl.HttpsURLConnection;\n\npublic class Critical3TrustAllSsl {\n    public static void main(String[] args) throws Exception {\n        SSLContext sc = SSLContext.getInstance(\"TLS\");\n        sc.init(null, null, new java.security.SecureRandom()); // use system default trust store\n        HttpsURLConnection.setDefaultSSLSocketFactory(sc.getSocketFactory());\n        // Do not override hostname verification; defaults apply\n        System.out.println(\"Using default cert and hostname verification\");\n    }\n}",
+      "severity": "Critical",
+      "file_path": "Critical3TrustAllSsl.java",
+      "start_line": 6,
+      "end_line": 14,
+      "confidence": 0.92,
+      "display_meta": {
+        "severity_color": "#FF0000",
+        "highlight_lines": [
+          6,
+          14
+        ],
+        "fix_color": "#1E90FF"
+      }
+    }
+  ],
+  "summary": {
+    "totalIssues": 1,
+    "highSeverity": 1,
+    "recommendation": "High 등급 취약점을 우선적으로 수정하세요."
+  },
+  "generatedAt": "2025-12-04T03:03:17.084Z"
+}

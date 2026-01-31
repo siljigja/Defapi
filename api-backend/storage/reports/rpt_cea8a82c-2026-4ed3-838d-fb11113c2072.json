@@ -1,0 +1,53 @@
+{
+  "id": "rpt_cea8a82c-2026-4ed3-838d-fb11113c2072",
+  "scanId": "scan_b80e8401-0bca-4714-89b3-ebc846abc5d4",
+  "projectId": "prj_cf61e847-ff86-4c79-97c0-482ca4bb690f",
+  "userId": "usr_5b401f79-3178-4823-b709-46f1127316df",
+  "issues": [
+    {
+      "id": "I-001",
+      "name": "Command injection via Runtime.exec() (Remote Code Execution)",
+      "description": "Code snippet:\n    String body = new String(exchange.getRequestBody().readAllBytes());\n    Runtime.getRuntime().exec(\"/bin/sh -c \" + body);\nRisk: Untrusted request body is concatenated into a shell command and executed, allowing arbitrary command execution (RCE). An attacker controlling request body can run any OS command as the process user. This is a critical remote code execution vulnerability (CWE-78).",
+      "fix_code": "/* Preconditions: install any required deploy helper binaries and run server as non-privileged user. Replace handler with whitelist and no-shell exec. */\nserver.createContext(\"/deploy28\", exchange -> {\n    // simple auth: replace with proper auth in production\n    String auth = exchange.getRequestHeaders().getFirst(\"Authorization\");\n    if (auth == null || !auth.equals(\"Bearer S3CRET_TOKEN\")) {\n        exchange.sendResponseHeaders(401, 0);\n        exchange.getResponseBody().write(\"unauthorized\".getBytes());\n        exchange.close();\n        return;\n    }\n\n    String body = new String(exchange.getRequestBody().readAllBytes()).trim();\n    // Expect simple \"cmd arg1 arg2\"; split safely and validate\n    String[] parts = body.isEmpty() ? new String[0] : body.split(\"\\\\s+\");\n    if (parts.length == 0) {\n        exchange.sendResponseHeaders(400, 0);\n        exchange.getResponseBody().write(\"missing command\".getBytes());\n        exchange.close();\n        return;\n    }\n\n    // Whitelist allowed commands (no shell interpretation)\n    String cmd = parts[0];\n    if (!(\"status\".equals(cmd) || \"deploy\".equals(cmd))) {\n        exchange.sendResponseHeaders(403, 0);\n        exchange.getResponseBody().write(\"command not allowed\".getBytes());\n        exchange.close();\n        return;\n    }\n\n    // Map to explicit executable paths and arguments without using a shell\n    ProcessBuilder pb;\n    if (\"status\".equals(cmd)) {\n        pb = new ProcessBuilder(\"/bin/echo\", \"OK\");\n    } else { // deploy\n        // Example: caller must provide one argument for deploy target\n        if (parts.length < 2) {\n            exchange.sendResponseHeaders(400, 0);\n            exchange.getResponseBody().write(\"missing deploy target\".getBytes());\n            exchange.close();\n            return;\n        }\n        // /usr/local/bin/deploy-script must be a controlled, non-writable binary/script\n        pb = new ProcessBuilder(\"/usr/local/bin/deploy-script\", parts[1]);\n    }\n\n    pb.redirectErrorStream(true);\n    Process p = pb.start();\n    byte[] out = p.getInputStream().readAllBytes();\n    p.waitFor();\n\n    exchange.sendResponseHeaders(200, out.length);\n    exchange.getResponseBody().write(out);\n    exchange.close();\n});",
+      "severity": "Critical",
+      "file_path": "ShellHook28.java",
+      "start_line": 9,
+      "end_line": 11,
+      "confidence": 0.95,
+      "exploit_example": "Non-destructive read-only example (do not use in production without permission):\ncurl -s -X POST http://localhost:8108/deploy28 -d 'status' --header 'Authorization: Bearer S3CRET_TOKEN'\nThis demonstrates how arbitrary commands in the original code would be executed; the fixed handler only allows whitelisted commands.",
+      "display_meta": {
+        "severity_color": "#ff0000",
+        "highlight_lines": [
+          10,
+          10
+        ],
+        "fix_color": "#007bff"
+      }
+    },
+    {
+      "id": "I-002",
+      "name": "Unauthenticated public HTTP endpoint and bind surface",
+      "description": "Code snippet:\n    HttpServer server = HttpServer.create(new InetSocketAddress(8108, 0));\nRisk: The server starts an HTTP listener without authentication and likely binds to all interfaces, exposing the dangerous handler to the network. Attackers can reach the endpoint remotely. Lack of TLS and access control increases risk of exploitation and sniffing.",
+      "fix_code": "/* Minimal fixes: bind to localhost for internal-only access and require Authorization header. For production, add TLS/mTLS and proper auth. */\n// Bind to loopback only to reduce public exposure\nHttpServer server = HttpServer.create(new InetSocketAddress(\"127.0.0.1\", 8108), 0);\n// ...existing context handlers (ensure they perform authentication and input validation) ...\n// Consider wrapping with HTTPS (HttpsServer) and require client authentication for sensitive operations.",
+      "severity": "High",
+      "file_path": "ShellHook28.java",
+      "start_line": 7,
+      "end_line": 7,
+      "confidence": 0.8,
+      "display_meta": {
+        "severity_color": "#ff8c00",
+        "highlight_lines": [
+          7,
+          7
+        ],
+        "fix_color": "#007bff"
+      }
+    }
+  ],
+  "summary": {
+    "totalIssues": 2,
+    "highSeverity": 2,
+    "recommendation": "High 등급 취약점을 우선적으로 수정하세요."
+  },
+  "generatedAt": "2025-12-01T08:14:16.078Z"
+}

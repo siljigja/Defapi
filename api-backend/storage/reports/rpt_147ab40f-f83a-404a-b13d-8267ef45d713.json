@@ -1,0 +1,32 @@
+{
+  "id": "rpt_147ab40f-f83a-404a-b13d-8267ef45d713",
+  "scanId": "scan_d6870c3a-4e03-4fa2-8f30-4187e901b1fc",
+  "projectId": "prj_9f8c59f4-cabb-49c4-90a4-66e964fdd1a6",
+  "userId": "usr_3ad07c53-3785-4b7b-8809-f38cf110dbed",
+  "issues": [
+    {
+      "id": "ISSUE-1",
+      "name": "명령 주입 가능성(system 호출)",
+      "description": "snprintf로 사용자 입력을 명령어에 삽입 후 system을 호출합니다.\nsnprintf(cmd, sizeof(cmd), \"convert %s /tmp/out.png\", argv[1]); // unescaped input",
+      "fix_code": "// system 대신 인자 분리, 화이트리스트 적용\n// snprintf(cmd, ..., \"convert %s\", argv[1]); 금지\n",
+      "severity": "Critical",
+      "file_path": "critical1_cmd_injection.c",
+      "start_line": 7,
+      "end_line": 7,
+      "confidence": 0.85,
+      "display_meta": {
+        "severity_color": "#ff4d4f",
+        "highlight_lines": [
+          7,
+          7
+        ]
+      }
+    }
+  ],
+  "summary": {
+    "totalIssues": 1,
+    "highSeverity": 1,
+    "recommendation": "High 등급 취약점을 우선적으로 수정하세요."
+  },
+  "generatedAt": "2025-12-03T03:11:12.811Z"
+}

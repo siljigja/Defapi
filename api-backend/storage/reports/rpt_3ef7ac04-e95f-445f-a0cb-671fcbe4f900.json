@@ -1,0 +1,32 @@
+{
+  "id": "rpt_3ef7ac04-e95f-445f-a0cb-671fcbe4f900",
+  "scanId": "scan_c361bc6e-fb36-412b-9fd0-0cf05b1cec58",
+  "projectId": "prj_9f8c59f4-cabb-49c4-90a4-66e964fdd1a6",
+  "userId": "usr_3ad07c53-3785-4b7b-8809-f38cf110dbed",
+  "issues": [
+    {
+      "id": "ISSUE-1",
+      "name": "신뢰되지 않은 플러그인 로드(dlopen)",
+      "description": "외부 입력으로 지정된 .so를 로드해 코드 실행 위험이 있습니다.\nvoid *h = dlopen(argv[1], RTLD_NOW); // untrusted .so",
+      "fix_code": "// 로드 가능한 모듈 경로를 화이트리스트로 제한\n// dlopen(allowed[pathIndex], RTLD_NOW);",
+      "severity": "Critical",
+      "file_path": "critical2_untrusted_dlopen.cpp",
+      "start_line": 6,
+      "end_line": 6,
+      "confidence": 0.85,
+      "display_meta": {
+        "severity_color": "#ff4d4f",
+        "highlight_lines": [
+          6,
+          6
+        ]
+      }
+    }
+  ],
+  "summary": {
+    "totalIssues": 1,
+    "highSeverity": 1,
+    "recommendation": "High 등급 취약점을 우선적으로 수정하세요."
+  },
+  "generatedAt": "2025-12-03T01:54:30.027Z"
+}

@@ -1,0 +1,52 @@
+{
+  "id": "rpt_0a1a5d78-c581-41e3-babe-261bc304f239",
+  "scanId": "scan_2ecd4ecb-3fd9-4ea1-bd49-88c46bb0a976",
+  "projectId": "prj_cf61e847-ff86-4c79-97c0-482ca4bb690f",
+  "userId": "usr_5b401f79-3178-4823-b709-46f1127316df",
+  "issues": [
+    {
+      "id": "CWE-20",
+      "name": "입력 검증 부족",
+      "description": "사용자로부터 입력받은 'code'와 'idToken'에 대한 검증이 부족합니다. 이로 인해 악의적인 사용자가 임의의 값을 전달하여 API를 악용할 수 있습니다. 예를 들어, 'exchangeGithubCode' 함수에서 'code'가 유효한지 확인하지 않고 바로 사용하고 있습니다.\n\n```javascript\nconst exchangeGithubCode = async (code) => {\n  // ...\n};\n```\n\n이러한 취약점은 인증 우회나 정보 유출로 이어질 수 있습니다.",
+      "fix_code": "const exchangeGithubCode = async (code) => {\n  if (typeof code !== 'string' || code.trim() === '') {\n    throw new Error('유효하지 않은 코드입니다.');\n  }\n  // 기존 코드 계속...\n};",
+      "severity": "High",
+      "file_path": "oauthService.js",
+      "start_line": 1,
+      "end_line": 1,
+      "confidence": 0.7,
+      "display_meta": {
+        "severity_color": "#FFCC00",
+        "highlight_lines": [
+          1,
+          1
+        ],
+        "fix_color": "#007BFF"
+      }
+    },
+    {
+      "id": "CWE-20",
+      "name": "입력 검증 부족",
+      "description": "구글 ID 토큰에 대한 검증이 부족합니다. 'verifyGoogleIdToken' 함수에서 'idToken'이 유효한지 확인하지 않고 바로 사용하고 있습니다. 이로 인해 악의적인 사용자가 임의의 값을 전달하여 API를 악용할 수 있습니다.\n\n```javascript\nconst verifyGoogleIdToken = async (idToken) => {\n  // ...\n};\n```\n\n이러한 취약점은 인증 우회나 정보 유출로 이어질 수 있습니다.",
+      "fix_code": "const verifyGoogleIdToken = async (idToken) => {\n  if (typeof idToken !== 'string' || idToken.trim() === '') {\n    throw new Error('유효하지 않은 ID 토큰입니다.');\n  }\n  // 기존 코드 계속...\n};",
+      "severity": "High",
+      "file_path": "oauthService.js",
+      "start_line": 1,
+      "end_line": 1,
+      "confidence": 0.7,
+      "display_meta": {
+        "severity_color": "#FFCC00",
+        "highlight_lines": [
+          1,
+          1
+        ],
+        "fix_color": "#007BFF"
+      }
+    }
+  ],
+  "summary": {
+    "totalIssues": 2,
+    "highSeverity": 2,
+    "recommendation": "High 등급 취약점을 우선적으로 수정하세요."
+  },
+  "generatedAt": "2025-11-28T14:24:05.506Z"
+}

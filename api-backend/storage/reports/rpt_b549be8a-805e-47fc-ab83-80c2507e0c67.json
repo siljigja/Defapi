@@ -1,0 +1,74 @@
+{
+  "id": "rpt_b549be8a-805e-47fc-ab83-80c2507e0c67",
+  "scanId": "scan_bdbb0a73-05e8-4d12-9471-276d507c9583",
+  "projectId": "prj_cf61e847-ff86-4c79-97c0-482ca4bb690f",
+  "userId": "usr_5b401f79-3178-4823-b709-46f1127316df",
+  "issues": [
+    {
+      "id": "ISSUE-001",
+      "name": "No input validation — possible prototype pollution / unsafe object forwarding",
+      "description": "Code snippet:\nconst analyzeContent = async ({ projectId, inputType, content, filePath }) =>\n  analyzeInput({\n    project_id: projectId || null,\n    input_type: inputType,\n    content,\n    file_path: filePath || null\n  });\n\nRisk: The function forwards `content` (and other inputs) directly to analyzeInput without validation or sanitization. If `content` is an object coming from user input this may allow prototype pollution or unexpected object shapes to propagate into downstream services (CWE-1321/CWE-20).",
+      "fix_code": "// Preconditions: Node.js 17+ for structuredClone; fallback uses JSON for deep-copy. This sanitize function removes prototype-related keys.\nconst { analyzeInput } = require('./analyzerService');\n\nconst sanitize = (obj) => {\n  if (obj && typeof obj === 'object') {\n    const clone = (typeof structuredClone === 'function') ? structuredClone(obj) : JSON.parse(JSON.stringify(obj));\n    const strip = (o) => {\n      if (o && typeof o === 'object') {\n        delete o.__proto__;\n        delete o.constructor;\n        delete o.prototype;\n        for (const k of Object.keys(o)) strip(o[k]);\n      }\n    };\n    strip(clone);\n    return clone;\n  }\n  return obj;\n};\n\nconst analyzeContent = async ({ projectId, inputType, content, filePath }) => {\n  const safeContent = sanitize(content);\n  return analyzeInput({\n    project_id: projectId || null,\n    input_type: inputType,\n    content: safeContent,\n    file_path: filePath || null\n  });\n};\n\nmodule.exports = { analyzeContent };\n",
+      "severity": "High",
+      "file_path": "aiClient.js",
+      "start_line": 3,
+      "end_line": 9,
+      "confidence": 0.9,
+      "exploit_example": "Read-only example: analyzeContent({ projectId: 'x', inputType: 'text', content: {\"__proto__\": {\"isAdmin\": true}} }) — if downstream code trusts mutated prototypes this may change behavior.",
+      "display_meta": {
+        "severity_color": "#FF4500",
+        "highlight_lines": [
+          3,
+          9
+        ],
+        "fix_color": "#1E90FF"
+      }
+    },
+    {
+      "id": "ISSUE-002",
+      "name": "Missing await and error handling — unhandled rejections and lost errors",
+      "description": "Code snippet:\nconst analyzeContent = async ({ projectId, inputType, content, filePath }) =>\n  analyzeInput({ ... });\n\nRisk: The async function returns the promise from analyzeInput without await/try-catch. If analyzeInput rejects it may produce unhandled promise rejections or swallow context-specific errors; callers won't be able to handle errors consistently.",
+      "fix_code": "// Preconditions: analyzerService.analyzeInput must return a Promise.\nconst { analyzeInput } = require('./analyzerService');\n\nconst analyzeContent = async ({ projectId, inputType, content, filePath }) => {\n  try {\n    const result = await analyzeInput({\n      project_id: projectId || null,\n      input_type: inputType,\n      content,\n      file_path: filePath || null\n    });\n    return result; // explicit return for callers\n  } catch (err) {\n    // Minimal safe logging: do not log full payloads or secrets.\n    console.error('analyzeContent error:', err && err.message);\n    throw err; // rethrow so caller can decide how to handle\n  }\n};\n\nmodule.exports = { analyzeContent };\n",
+      "severity": "Medium",
+      "file_path": "aiClient.js",
+      "start_line": 3,
+      "end_line": 9,
+      "confidence": 0.85,
+      "exploit_example": "Non-destructive example: if analyzeInput rejects, await + try/catch ensures the rejection is caught and logged instead of causing an unhandled promise rejection in the process.",
+      "display_meta": {
+        "severity_color": "#FFA500",
+        "highlight_lines": [
+          3,
+          9
+        ],
+        "fix_color": "#1E90FF"
+      }
+    },
+    {
+      "id": "ISSUE-003",
+      "name": "Forwarding filePath and projectId without normalization — info disclosure / injection risk",
+      "description": "Code snippet:\n  analyzeInput({\n    project_id: projectId || null,\n    input_type: inputType,\n    content,\n    file_path: filePath || null\n  });\n\nRisk: filePath may contain absolute paths or traversal components that leak server structure if logged or persisted. projectId accepted as-is may allow invalid IDs or injection into downstream systems. Both should be normalized/validated before forwarding.",
+      "fix_code": "// Preconditions: require('path') available; project IDs expected to be UUID v4-like.\nconst path = require('path');\nconst { analyzeInput } = require('./analyzerService');\n\nconst isUUIDv4 = (s) => typeof s === 'string' && /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-5][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$/.test(s);\nconst normalizeFilePath = (p) => {\n  if (!p || typeof p !== 'string') return null;\n  // keep only basename to avoid directory disclosure and trim length\n  return path.basename(p).slice(0, 255);\n};\n\nconst analyzeContent = async ({ projectId, inputType, content, filePath }) => {\n  const safeProjectId = isUUIDv4(projectId) ? projectId : null;\n  const safeFilePath = normalizeFilePath(filePath);\n  return analyzeInput({\n    project_id: safeProjectId,\n    input_type: inputType,\n    content,\n    file_path: safeFilePath\n  });\n};\n\nmodule.exports = { analyzeContent };\n",
+      "severity": "Medium",
+      "file_path": "aiClient.js",
+      "start_line": 3,
+      "end_line": 9,
+      "confidence": 0.7,
+      "exploit_example": "Read-only example: passing filePath = '../../etc/passwd' without normalization could leak basename if logged; normalization limits this risk.",
+      "display_meta": {
+        "severity_color": "#FFA500",
+        "highlight_lines": [
+          3,
+          9
+        ],
+        "fix_color": "#1E90FF"
+      }
+    }
+  ],
+  "summary": {
+    "totalIssues": 3,
+    "highSeverity": 1,
+    "recommendation": "High 등급 취약점을 우선적으로 수정하세요."
+  },
+  "generatedAt": "2025-11-28T13:37:14.464Z"
+}

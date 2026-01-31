@@ -1,0 +1,33 @@
+{
+  "id": "rpt_f5fa17fe-6a9e-4adc-805a-dc390fa4d032",
+  "scanId": "scan_11606cbd-6dd2-4d37-8cda-4de8ccb19e82",
+  "projectId": "prj_9f8c59f4-cabb-49c4-90a4-66e964fdd1a6",
+  "userId": "usr_3ad07c53-3785-4b7b-8809-f38cf110dbed",
+  "issues": [
+    {
+      "id": "ISSUE-001",
+      "name": "OS 명령 주입 취약점 (Command Injection) -> RCE",
+      "description": "입력값을 이용해 os.system을 호출하며, 문자열 포매팅으로 쉘 명령이 구성되어 외부 입력에 의해 임의의 명령이 실행될 수 있다. 이는 원천적으로 인가되지 않은 명령 실행(RCE) 위험을 초래한다. 공격자는 실행 인자에 쉘 메타문자를 삽입해 추가 명령을 실행할 수 있다. 해당 라인은 vulnerable: os.system(f\"convert {sys.argv[1]} /tmp/out.png\")를 수행한다. 이를 해결하려면 쉘을 거치지 않도록 호출을 리스트 인자 방식으로 전달하고, 입력값 검증 및 화이트리스트를 적용한다.",
+      "fix_code": "import sys, subprocess\n\ndef convert_safe(input_path: str):\n    if not input_path:\n        raise ValueError(\"input_path is required\")\n    # Avoid shell injection by passing arguments as a list (no shell)\n    subprocess.run([\"convert\", input_path, \"/tmp/out.png\"], check=True)\n\nif __name__ == \"__main__\":\n    if len(sys.argv) < 2:\n        raise SystemExit(2)\n    convert_safe(sys.argv[1])",
+      "severity": "Critical",
+      "file_path": "critical1_cmd_injection.py",
+      "start_line": 4,
+      "end_line": 4,
+      "confidence": 0.85,
+      "display_meta": {
+        "severity_color": "#FF0000",
+        "highlight_lines": [
+          4,
+          4
+        ],
+        "fix_color": "#0000FF"
+      }
+    }
+  ],
+  "summary": {
+    "totalIssues": 1,
+    "highSeverity": 1,
+    "recommendation": "High 등급 취약점을 우선적으로 수정하세요."
+  },
+  "generatedAt": "2025-12-03T01:07:19.215Z"
+}

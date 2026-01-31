@@ -1,0 +1,92 @@
+{
+  "id": "rpt_355e92bb-402c-4549-994d-0f4879db5311",
+  "scanId": "scan_919bd843-7f5f-46df-b26f-422ad7df3e40",
+  "projectId": "prj_cf61e847-ff86-4c79-97c0-482ca4bb690f",
+  "userId": "usr_5b401f79-3178-4823-b709-46f1127316df",
+  "issues": [
+    {
+      "id": "ISSUE-001",
+      "name": "OAuth CSRF / Missing state/PKCE verification (GitHub code exchange)",
+      "description": "문제 코드 스니펫:\n  const exchangeGithubCode = async (code) => { ... }\n설명: 현재 exchangeGithubCode 함수는 인가 코드(code)만 받아 GitHub로 교환합니다. OAuth에서 state 파라미터(또는 PKCE)를 검증하지 않으면 CSRF(크로스사이트 요청 위조)를 통해 공격자가 사용자를 속여 공격자의 계정으로 로그인시킬 수 있습니다. 서버 측에 발급했던 state(또는 PKCE verifier)를 검증해야 합니다. 외부 입력(code, state)은 모두 사용자 제어값으로 가정해야 합니다.",
+      "fix_code": "// 전제: OAuth 요청 시 생성한 state를 서버 측에 저장하고 validateOAuthState(state)로 검증해야 합니다.\nconst exchangeGithubCode = async (code, state, validateOAuthState) => {\n  if (!config.oauth.githubClientId || !config.oauth.githubClientSecret) {\n    throw new Error('GitHub OAuth 환경 변수가 설정되지 않았습니다.');\n  }\n\n  // state 검증 (필수)\n  if (typeof validateOAuthState !== 'function' || !state || !(await validateOAuthState(state))) {\n    throw new Error('Invalid OAuth state.');\n  }\n\n  // 기존 토큰 교환 로직(변경 없음)\n  const tokenResponse = await axios.post(\n    'https://github.com/login/oauth/access_token',\n    {\n      client_id: config.oauth.githubClientId,\n      client_secret: config.oauth.githubClientSecret,\n      code\n    },\n    {\n      headers: { Accept: 'application/json' },\n      timeout: 10000\n    }\n  );\n  const accessToken = tokenResponse.data.access_token;\n  if (!accessToken) {\n    // 토큰 로깅은 민감정보를 가려서 처리해야 함(다음 이슈 참고)\n    throw new Error('GitHub 액세스 토큰 발급에 실패했습니다.');\n  }\n  // 이하 기존 user/emails 조회 로직 유지\n};",
+      "severity": "High",
+      "file_path": "oauthService.js",
+      "start_line": null,
+      "end_line": null,
+      "confidence": 0.9,
+      "exploit_example": "비파괴 예시: CSRF가 있는 앱에서 공격자가 악의 URL로 사용자를 유도하면, 앱이 공격자 계정으로 로그인 처리될 수 있습니다. 서버는 state 검증으로 방지해야 합니다.",
+      "display_meta": {
+        "severity_color": "#ff8c00",
+        "highlight_lines": [
+          1,
+          20
+        ],
+        "fix_color": "#0066ff"
+      }
+    },
+    {
+      "id": "ISSUE-002",
+      "name": "Trusting GitHub public email without verification",
+      "description": "문제 코드 스니펫:\n  const primaryEmail =\n    userResponse.data.email ||\n    emails.find((item) => item.primary && item.verified)?.email || ...\n설명: userResponse.data.email는 사용자가 공개한 이메일일 수 있으며, 반드시 검증(verified)된 이메일이 아닙니다. 현재 코드는 이 값을 우선 사용하여 검증되지 않은 이메일을 신뢰하게 되어 계정 도용이나 권한 혼동을 초래할 수 있습니다. emails API에서 verified 플래그를 우선 확인해야 합니다.",
+      "fix_code": "const emails = Array.isArray(emailResponse.data) ? emailResponse.data : [];\n// 검증된(verified) 이메일 집합 생성\nconst verifiedSet = new Set(emails.filter(e => e && e.verified).map(e => e.email));\n// 우선순위: primary && verified -> userResponse.email이 verifiedSet에 있으면 사용 -> 그 외 verified 중 하나\nconst primaryEmail =\n  emails.find(item => item.primary && item.verified)?.email\n  || (userResponse.data.email && verifiedSet.has(userResponse.data.email) ? userResponse.data.email : null)\n  || emails.find(item => item.verified)?.email;\n\nif (!primaryEmail) {\n  throw new Error('GitHub 계정에서 검증된 이메일을 찾을 수 없습니다.');\n}",
+      "severity": "High",
+      "file_path": "oauthService.js",
+      "start_line": null,
+      "end_line": null,
+      "confidence": 0.95,
+      "exploit_example": "비파괴 예시: 공격자가 공개 이메일을 희생자 이메일로 설정한 뒤 OAuth 흐름을 통해 계정 연결을 시도하면, 공개 이메일을 신뢰하면 계정 충돌 또는 도용 가능성이 생깁니다.",
+      "display_meta": {
+        "severity_color": "#ff8c00",
+        "highlight_lines": [
+          1,
+          12
+        ],
+        "fix_color": "#0066ff"
+      }
+    },
+    {
+      "id": "ISSUE-003",
+      "name": "Logging sensitive token data (information disclosure)",
+      "description": "문제 코드 스니펫:\n  if (!accessToken) {\n    logger.error('GitHub OAuth 토큰 발급 실패', { response: tokenResponse.data });\n    throw new Error(...);\n  }\n설명: 실패 로그에 tokenResponse.data 전체를 기록하면 access_token, refresh_token 등의 민감한 토큰이 로그에 남아 노출될 수 있습니다. 로그에는 민감값을 마스킹하거나 제거한 정보를 기록해야 합니다.",
+      "fix_code": "// 민감 정보 마스킹 예시\nconst safeResponse = { ...(tokenResponse && tokenResponse.data ? tokenResponse.data : {}) };\nif (safeResponse.access_token) safeResponse.access_token = '[REDACTED]';\nif (safeResponse.refresh_token) safeResponse.refresh_token = '[REDACTED]';\nlogger.error('GitHub OAuth 토큰 발급 실패', { response: safeResponse });\n// 또는 민감 정보를 전혀 기록하지 않으면 더 안전합니다.",
+      "severity": "Medium",
+      "file_path": "oauthService.js",
+      "start_line": null,
+      "end_line": null,
+      "confidence": 0.9,
+      "display_meta": {
+        "severity_color": "#ffcc00",
+        "highlight_lines": [
+          1,
+          8
+        ],
+        "fix_color": "#0066ff"
+      }
+    },
+    {
+      "id": "ISSUE-004",
+      "name": "Uncaught external request errors and potential stack/trace leakage",
+      "description": "문제 코드 스니펫:\n  const tokenResponse = await axios.post(...);\n  const userResponse = await axios.get(...);\n설명: 외부 요청(axios)이 실패할 경우 현재 함수는 에러를 그대로 던지거나 호출자에게 상세한 스택/내부 정보를 노출할 수 있습니다. 민감한 내부 오류나 스택이 클라이언트로 흘러나가지 않도록 try/catch로 감싸고, 로깅은 안전하게 하며 클라이언트에게는 일반화된 오류 메시지를 반환해야 합니다.",
+      "fix_code": "try {\n  const tokenResponse = await axios.post(...);\n  // 이후 요청들\n} catch (err) {\n  // 내부 에러 메시지는 로그에 최소한으로 남기되 민감정보는 제거\n  logger.error('GitHub 외부 요청 실패', { message: err && err.message ? err.message : 'unknown' });\n  throw new Error('외부 인증 서버와 통신 중 오류가 발생했습니다.');\n}\n// 동일하게 user/emails 호출도 try/catch로 감쌈",
+      "severity": "Medium",
+      "file_path": "oauthService.js",
+      "start_line": null,
+      "end_line": null,
+      "confidence": 0.8,
+      "display_meta": {
+        "severity_color": "#ffcc00",
+        "highlight_lines": [
+          1,
+          10
+        ],
+        "fix_color": "#0066ff"
+      }
+    }
+  ],
+  "summary": {
+    "totalIssues": 4,
+    "highSeverity": 2,
+    "recommendation": "High 등급 취약점을 우선적으로 수정하세요."
+  },
+  "generatedAt": "2025-11-28T14:34:48.948Z"
+}

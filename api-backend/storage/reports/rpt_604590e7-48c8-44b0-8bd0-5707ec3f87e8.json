@@ -1,0 +1,34 @@
+{
+  "id": "rpt_604590e7-48c8-44b0-8bd0-5707ec3f87e8",
+  "scanId": "scan_ab3695dc-47d6-41b2-8d8f-5eab18a736d3",
+  "projectId": "prj_e2702f83-0f14-4974-afe3-5c8993258b6b",
+  "userId": "usr_af89c19c-e6cb-4a89-bac0-a78b8287a85d",
+  "issues": [
+    {
+      "id": "ISSUE-001-eval-injection",
+      "name": "사용자 입력을 직접 eval()에 전달하는 코드 실행(Arbitrary Code Execution)",
+      "description": "취약 코드 스니펫:\n  app.get('/calc61', (req, res) => {\n    const expr = req.query.expr as string;\n    const result = eval(expr);\n    res.send(String(result));\n  });\n위 코드는 req.query.expr(완전한 사용자 제어값)을 그대로 eval()에 전달합니다. 공격자는 안전하지 않은 표현식(예: process.version, process.env, require('child_process') 등)을 실행해 서버 정보를 노출하거나 원하면 추가 악의적 코드를 실행할 수 있습니다. 이는 원격 코드 실행(RCE)으로 이어질 수 있으며 매우 높은 위험입니다.",
+      "fix_code": "/* 전제: mathjs 설치 권장: npm install mathjs --save */\nimport express from 'express';\nimport { evaluate } from 'mathjs';\nconst app = express();\napp.get('/calc61', (req, res) => {\n  const expr = String(req.query.expr || '');\n  // 허용되는 문자만 검증: 숫자, 공백, 소수점, 괄호, 산술연산자\n  if (!/^[0-9+\\-*/().\\s^%]+$/.test(expr)) {\n    res.status(400).send('Invalid expression');\n    return;\n  }\n  try {\n    const result = evaluate(expr); // mathjs는 수식만 평가함\n    res.send(String(result));\n  } catch (err) {\n    res.status(400).send('Error evaluating expression');\n  }\n});\napp.listen(9561);\n",
+      "severity": "Critical",
+      "file_path": "calc_eval_61.ts",
+      "start_line": 5,
+      "end_line": 5,
+      "confidence": 0.95,
+      "exploit_example": "비파괴적 읽기 전용 예시(취약한 상태에서):\nGET /calc61?expr=process.version\n응답 예: \"v18.16.0\"  <-- 서버의 Node.js 버전이 반환됨 (민감 정보 노출)",
+      "display_meta": {
+        "severity_color": "#FF0000",
+        "highlight_lines": [
+          5,
+          5
+        ],
+        "fix_color": "#1E90FF"
+      }
+    }
+  ],
+  "summary": {
+    "totalIssues": 1,
+    "highSeverity": 1,
+    "recommendation": "High 등급 취약점을 우선적으로 수정하세요."
+  },
+  "generatedAt": "2025-12-01T09:10:23.765Z"
+}

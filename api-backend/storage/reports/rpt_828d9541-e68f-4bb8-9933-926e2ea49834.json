@@ -1,0 +1,29 @@
+{
+  "id": "rpt_828d9541-e68f-4bb8-9933-926e2ea49834",
+  "scanId": "scan_764db0e5-6ac4-4583-8754-2df6a2e6dc63",
+  "projectId": "prj_9f8c59f4-cabb-49c4-90a4-66e964fdd1a6",
+  "userId": "usr_3ad07c53-3785-4b7b-8809-f38cf110dbed",
+  "issues": [
+    {
+      "id": "sec-001",
+      "name": "경로 트래버설 취약점: 미검증 사용자 입력으로 디렉터리 바깥 파일 열람 가능",
+      "description": "입력으로 주어진 경로를 base 디렉터리와 합친 뒤 파일 내용을 읽도록 설계되어 있다. 사용자가 '..' 등의 경로 연산자나 절대 경로를 전달하면 의도치 않게 공개 파일이 노출될 수 있다. 경로를 합친 후의 결과를 검증 없이 읽으면 중요 파일 노출 위험이 존재한다.\n\n취약 코드 예시:\npath = pathlib.Path('public') / sys.argv[1]  # traversal allowed\ntry:\n    print(path.read_text())\nexcept FileNotFoundError:\n    print('missing')",
+      "fix_code": "import sys\nfrom pathlib import Path\n\nif len(sys.argv) < 2:\n    raise SystemExit(2)\n\nbase = Path('public').resolve()\ntarget = (base / sys.argv[1]).resolve()\ntry:\n    target.relative_to(base)\nexcept ValueError:\n    print('forbidden')\n    raise SystemExit(1)\n\ntry:\n    print(target.read_text())\nexcept FileNotFoundError:\n    print('missing')",
+      "severity": "High",
+      "file_path": "medium1_path_traversal.py",
+      "start_line": 4,
+      "end_line": 4,
+      "confidence": 0.85,
+      "display_meta": {
+        "severity_color": "#FF4500",
+        "fix_color": "#1E90FF"
+      }
+    }
+  ],
+  "summary": {
+    "totalIssues": 1,
+    "highSeverity": 1,
+    "recommendation": "High 등급 취약점을 우선적으로 수정하세요."
+  },
+  "generatedAt": "2025-12-03T01:35:29.332Z"
+}

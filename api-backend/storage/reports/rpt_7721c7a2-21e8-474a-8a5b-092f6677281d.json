@@ -1,0 +1,34 @@
+{
+  "id": "rpt_7721c7a2-21e8-474a-8a5b-092f6677281d",
+  "scanId": "scan_a6524d53-d897-4cf0-aba9-6c4639bda18b",
+  "projectId": "prj_9f8c59f4-cabb-49c4-90a4-66e964fdd1a6",
+  "userId": "usr_3ad07c53-3785-4b7b-8809-f38cf110dbed",
+  "issues": [
+    {
+      "id": "SEC-001",
+      "name": "경로 기반 파일 쓰기 취약점 (Path Traversal)",
+      "description": "req.query.user를 이용해 /tmp에 저장될 파일 경로를 만들고 있다. 사용자 입력이 파일 이름에 직접 반영되면 경로 트래버설 공격이 가능해 시스템 파일에 의도치 않게 접근/생성될 수 있다. GET 엔드포인트에서 상태 변화가 발생하는 점도 보안상 문제다. 파일명에 디렉토리 구분자 포함 시 의도치 않은 경로로 파일이 생성될 수 있다. 입력값 검증 부재로 민감 정보 기록/노출 위험도 있다.",
+      "fix_code": "import path from 'path';\n\napp.get('/cache', (req, res) => {\n  const userInput = String(req.query.user ?? 'anonymous');\n  // path.basename으로 디렉토리 트래버설 시도를 제거하고 허용 문자만 남김\n  const safeUser = path.basename(userInput).replace(/[^a-zA-Z0-9_-]/g, '');\n  const file = path.join('/tmp', `cache_${safeUser || 'anonymous'}.txt`);\n  fs.writeFile(file, JSON.stringify(req.query), (err) => {\n    if (err) {\n      res.status(500).send('error');\n      return;\n    }\n    res.send('cached');\n  });\n});",
+      "severity": "High",
+      "file_path": "medium2_insecure_temp.ts",
+      "start_line": 5,
+      "end_line": 8,
+      "confidence": 0.82,
+      "exploit_example": "비파괴 재현 예시: /cache?user=guest",
+      "display_meta": {
+        "severity_color": "#e74c3c",
+        "highlight_lines": [
+          6,
+          7
+        ],
+        "fix_color": "#3498db"
+      }
+    }
+  ],
+  "summary": {
+    "totalIssues": 1,
+    "highSeverity": 1,
+    "recommendation": "High 등급 취약점을 우선적으로 수정하세요."
+  },
+  "generatedAt": "2025-12-03T04:28:23.247Z"
+}

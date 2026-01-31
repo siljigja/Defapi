@@ -1,0 +1,47 @@
+{
+  "id": "rpt_de145b22-700a-46fe-8ea7-d738b6a4dc57",
+  "scanId": "scan_c42ba3ee-c294-4c70-ba00-ad5e0829f502",
+  "projectId": "prj_9f8c59f4-cabb-49c4-90a4-66e964fdd1a6",
+  "userId": "usr_3ad07c53-3785-4b7b-8809-f38cf110dbed",
+  "issues": [
+    {
+      "id": "ISSUE-1",
+      "name": "명령 주입 가능성(child_process 호출)",
+      "description": "child_process 실행 함수가 감지되었습니다.\nexec(cmd, () => res.send('done')); // RCE",
+      "fix_code": "// exec 대신 execFile과 인자 배열 사용, 사용자 입력은 화이트리스트/패턴 검증\nimport { execFile } from 'child_process';\nconst safeArgs = ['--version']; // req 값은 고정된 옵션으로 매핑\nexecFile('convert', safeArgs, (err, stdout) => { /* ... */ });",
+      "severity": "High",
+      "file_path": "critical1_cmd_injection.ts",
+      "start_line": 7,
+      "end_line": 7,
+      "confidence": 0.65,
+      "display_meta": {
+        "severity_color": "#ff8c42",
+        "highlight_lines": [
+          7,
+          7
+        ]
+      }
+    },
+    {
+      "id": "ISSUE-2",
+      "name": "보안 헤더 미적용(Helmet 미사용)",
+      "description": "Express 앱에서 Helmet 미사용으로 보안 헤더(XSS, 클릭재킹 등) 결여 위험이 있습니다.",
+      "fix_code": "import helmet from 'helmet';\nconst app = express();\napp.use(helmet());",
+      "severity": "Medium",
+      "file_path": "critical1_cmd_injection.ts",
+      "start_line": null,
+      "end_line": null,
+      "confidence": 0.65,
+      "display_meta": {
+        "severity_color": "#ffbf3c",
+        "highlight_lines": []
+      }
+    }
+  ],
+  "summary": {
+    "totalIssues": 2,
+    "highSeverity": 1,
+    "recommendation": "High 등급 취약점을 우선적으로 수정하세요."
+  },
+  "generatedAt": "2025-12-03T04:44:51.869Z"
+}

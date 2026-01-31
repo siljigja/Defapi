@@ -1,0 +1,33 @@
+{
+  "id": "rpt_61d2390d-e6a0-4832-9cf9-40bfb4822253",
+  "scanId": "scan_cae408e4-7889-4eaf-9380-a84fb6e949d7",
+  "projectId": "prj_9f8c59f4-cabb-49c4-90a4-66e964fdd1a6",
+  "userId": "usr_3ad07c53-3785-4b7b-8809-f38cf110dbed",
+  "issues": [
+    {
+      "id": "LFI-001",
+      "name": "Local File Inclusion (LFI) via unsanitized user input",
+      "description": "Express 라우트에서 req.query.name를 'static/'와 연결해 파일 경로를 구성한 뒤 fs.readFile로 읽습니다. 사용자 입력에 의해 경로가 조작될 수 있어 서버에 저장된 임의 파일에 접근 가능하며 민감 파일 노출 위험이 있습니다. 경로 탐색 공격 가능성으로 비신뢰 입력으로 인한 디렉토리 트래버설 취약점입니다. 해결 방법 예: baseDir를 고정하고 요청된 경로를 baseDir 이하로만 허용하거나, 정적 파일 서빙 미들웨어를 사용합니다.",
+      "fix_code": "import path from 'path';\nimport fs from 'fs';\n\nconst BASE_DIR = path.resolve(__dirname, 'static');\n\napp.get('/file', (req: any, res: any) => {\n  const userInput = (req.query.name ?? '').toString();\n  const targetPath = path.resolve(BASE_DIR, userInput);\n  if (!targetPath.startsWith(BASE_DIR + path.sep)) {\n    return res.status(400).send('invalid path');\n  }\n  fs.readFile(targetPath, (err, data) => {\n    if (err) return res.status(404).send('missing');\n    res.send(data);\n  });\n});",
+      "severity": "High",
+      "file_path": "medium1_path_traversal.ts",
+      "start_line": 6,
+      "end_line": 9,
+      "confidence": 0.85,
+      "display_meta": {
+        "severity_color": "#E74C3C",
+        "highlight_lines": [
+          6,
+          9
+        ],
+        "fix_color": "#1E90FF"
+      }
+    }
+  ],
+  "summary": {
+    "totalIssues": 1,
+    "highSeverity": 1,
+    "recommendation": "High 등급 취약점을 우선적으로 수정하세요."
+  },
+  "generatedAt": "2025-12-03T03:35:14.074Z"
+}

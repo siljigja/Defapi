@@ -1,0 +1,30 @@
+{
+  "id": "rpt_0a5d47a1-1cd4-4f92-b91a-0011140b7dc9",
+  "scanId": "scan_8b33aa57-7d85-492e-83c9-2f5b03c0e3aa",
+  "projectId": "prj_57c74e08-1117-42ae-9e17-f8b72e1a1eb8",
+  "userId": "usr_260fc8fa-42fc-4635-949e-8e1ec90bf597",
+  "issues": [
+    {
+      "id": "ISSUE-0001",
+      "name": "입력이 충분하지 않아 보안 취약점 분석 불가",
+      "description": "제공된 파일 내용은 'hi' 단일 문자열로 실행 가능한 코드가 없어 보안 취약점 분석이 불가능합니다. 입력 컨텍스트가 부족하여 일반적인 취약점(주입, 인증/인가, 세션 관리 등)의 위험 여부를 평가할 수 없습니다. 현재 상태의 위험은 낮은 편이며 재현 가능성도 낮습니다. 분석에 참고할 수 있는 예시 코드는 다음과 같습니다: const input = 'sample'; console.log(input);",
+      "fix_code": "// 최소 실행 가능한 안전한 대체 코드\n'use strict';\nmodule.exports = {};",
+      "severity": "Low",
+      "file_path": "index.js",
+      "start_line": null,
+      "end_line": null,
+      "confidence": 0.25,
+      "exploit_example": "해당 입력으로 재현 가능한 악성 페이로드가 없어 예시를 제공하지 않음",
+      "display_meta": {
+        "severity_color": "#1E90FF",
+        "fix_color": "#1E90FF"
+      }
+    }
+  ],
+  "summary": {
+    "totalIssues": 1,
+    "highSeverity": 0,
+    "recommendation": "발견된 취약점이 적습니다. 기본 보안 점검을 계속 유지하세요."
+  },
+  "generatedAt": "2025-12-04T01:49:51.852Z"
+}

@@ -1,0 +1,34 @@
+{
+  "id": "rpt_15b2ea25-32e5-4c5b-a090-3d7892835810",
+  "scanId": "scan_94a78a41-9e05-4108-96c3-c08f7d24f347",
+  "projectId": "prj_50826cae-c9b3-4753-81e2-60742204c749",
+  "userId": "usr_c4df36fc-24d6-4f79-9763-15ee58a45566",
+  "issues": [
+    {
+      "id": "ISSUE_SSL_TRUST_ALL_DISABLED",
+      "name": "무신뢰 트러스트 매니저 및 호스트네임 검사 우회",
+      "description": "코드가 TrustManager를 직접 구현해 모든 인증서를 신뢰하도록 설정하고, setDefaultHostnameVerifier를 true로 설정하여 호스트네임 검사를 우회합니다. 이로 인해 MITM 공격에 취약해지며, 민감한 데이터가 중간에서 탈취될 수 있습니다. 추천되지 않는 구현 패턴이며, 실제 프로덕션 환경에서 즉시 제거해야 합니다.\\n\\n핵심 위험 포인트:\\n- checkServerTrusted/checkClientTrusted가 비어 있어 인증서 검증이 비활성화됩니다.\\n- HostnameVerifier를 항상 true로 반환하여 호스트네임 검사를 우회합니다.\\n\\n참고: 원래 코드의 취약 부분은 TrustManager 배열 정의와 hostname verifier 설정 부분에 있습니다.",
+      "fix_code": "// 최소 수정: 신뢰된 CA로 올바른 TLS 인증 검증 복원\\nimport javax.net.ssl.*;\\n\\npublic class Critical3TrustAllSslSafe {\\n    public static void main(String[] args) throws Exception {\\n        SSLContext sc = SSLContext.getInstance(\"TLS\");\\n        sc.init(null, null, new java.security.SecureRandom()); // uses default trust managers\\n        HttpsURLConnection.setDefaultSSLSocketFactory(sc.getSocketFactory());\\n        // Do not override hostname verification; rely on standard checks\\n        System.out.println(\"TLS verification enabled with default settings\");\\n    }\\n}",
+      "severity": "Critical",
+      "file_path": "Critical3TrustAllSsl.java",
+      "start_line": 6,
+      "end_line": 16,
+      "confidence": 0.92,
+      "exploit_example": "비파괴적 요약: 이 설정은 클라이언트가 제3자의 인증서를 신뢰하도록 허용하고, MITM 가능성을 높입니다.",
+      "display_meta": {
+        "severity_color": "#FF0000",
+        "highlight_lines": [
+          6,
+          16
+        ],
+        "fix_color": "#1E90FF"
+      }
+    }
+  ],
+  "summary": {
+    "totalIssues": 1,
+    "highSeverity": 1,
+    "recommendation": "High 등급 취약점을 우선적으로 수정하세요."
+  },
+  "generatedAt": "2025-12-04T02:47:24.982Z"
+}

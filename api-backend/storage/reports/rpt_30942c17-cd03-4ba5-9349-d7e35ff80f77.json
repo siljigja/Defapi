@@ -1,0 +1,54 @@
+{
+  "id": "rpt_30942c17-cd03-4ba5-9349-d7e35ff80f77",
+  "scanId": "scan_0367a2e0-d50f-44d3-843c-20774b006c67",
+  "projectId": "prj_cf61e847-ff86-4c79-97c0-482ca4bb690f",
+  "userId": "usr_5b401f79-3178-4823-b709-46f1127316df",
+  "issues": [
+    {
+      "id": "ISSUE-001",
+      "name": "비동기 호출 결과 미처리 (await/return 누락)",
+      "description": "문제 코드 스니펫:\nconst analyzeContent = async ({ projectId, inputType, content, filePath }) =>\n  analyzeInput({\n    project_id: projectId || null,\n    input_type: inputType,\n    content,\n    file_path: filePath || null\n  });\n설명: analyzeInput이 Promise를 반환하는 비동기 함수일 경우 호출 결과를 await하거나 반환(return)하지 않아 호출자가 결과/오류를 확인할 수 없습니다. 이로 인해 오류가 누락되거나 unhandled promise rejection이 발생하여 서비스 안정성/로깅/보안 제어가 우회될 수 있습니다.",
+      "fix_code": "// 전제: analyzerService.analyzeInput은 Promise를 반환함\nconst { analyzeInput } = require('./analyzerService');\n\nconst analyzeContent = async ({ projectId, inputType, content, filePath }) => {\n  try {\n    // await 및 return으로 호출 결과와 오류를 호출자에게 전달\n    return await analyzeInput({\n      project_id: projectId || null,\n      input_type: inputType,\n      content,\n      file_path: filePath || null\n    });\n  } catch (err) {\n    // 최소한의 로깅 후 재던짐(rethrow)하여 상위에서 처리되도록 함\n    console.error('analyzeContent error:', err);\n    throw err;\n  }\n};\n\nmodule.exports = { analyzeContent };",
+      "severity": "Medium",
+      "file_path": "aiClient.js",
+      "start_line": 3,
+      "end_line": 9,
+      "confidence": 0.95,
+      "exploit_example": "동작 예시(비파괴): 애플리케이션이 내부 오류를 로그하지 않거나 실패를 누락하면 호출자는 결과를 받지 못합니다. 예: POST /analyze {\"projectId\":null,\"inputType\":\"text\",\"content\":\"test\"} — 오류 발생 시 호출자가 예외를 받지 못하고 실패가 무시될 수 있음.",
+      "display_meta": {
+        "severity_color": "#FF8C00",
+        "highlight_lines": [
+          3,
+          9
+        ],
+        "fix_color": "#1E90FF"
+      }
+    },
+    {
+      "id": "ISSUE-002",
+      "name": "입력값 검증/제한 부재 — 사용자 제어값이 그대로 전달됨",
+      "description": "문제 코드 스니펫:\nanalyzeInput({ project_id: projectId || null, input_type: inputType, content, file_path: filePath || null });\n설명: 모든 외부 입력(projectId, inputType, content, filePath)을 검증·제한 없이 그대로 전달합니다. 이로 인해 upstream 서비스에 대량의 데이터(DoS), 잘못된 타입 전달, 혹은 analyzerService 내부의 취약점(예: 명령어/템플릿 주입)으로 이어질 수 있습니다. 최소 타입/형식/크기 검사 및 허용 목록(whitelist)을 적용해야 합니다.",
+      "fix_code": "// 전제: 허용되는 inputType 목록과 최대 콘텐츠 크기 정의\nconst { analyzeInput } = require('./analyzerService');\nconst ALLOWED_INPUT_TYPES = new Set(['text','json','markdown']);\nconst MAX_CONTENT_BYTES = 200 * 1024; // 200KB\n\nconst analyzeContent = async ({ projectId, inputType, content, filePath }) => {\n  // 타입 및 값 검증\n  if (projectId != null && typeof projectId !== 'string') throw new TypeError('projectId must be string or null');\n  if (typeof inputType !== 'string' || !ALLOWED_INPUT_TYPES.has(inputType)) throw new TypeError('invalid inputType');\n  if (typeof content !== 'string') throw new TypeError('content must be a string');\n  if (Buffer.byteLength(content, 'utf8') > MAX_CONTENT_BYTES) throw new Error('content too large');\n  // 간단한 정규화(예: 앞뒤 공백 제거)\n  const safeContent = content.trim();\n\n  // 안전하게 await 및 결과 반환\n  return await analyzeInput({\n    project_id: projectId || null,\n    input_type: inputType,\n    content: safeContent,\n    file_path: filePath || null\n  });\n};\n\nmodule.exports = { analyzeContent };",
+      "severity": "High",
+      "file_path": "aiClient.js",
+      "start_line": 3,
+      "end_line": 9,
+      "confidence": 0.8,
+      "exploit_example": "예시: 허용되지 않은 긴 페이로드 전송 → upstream 처리 비용 증가(리소스 소진). 요청 예: curl -X POST https://api.example.com/analyze -d '{\"projectId\":null,\"inputType\":\"text\",\"content\":\"A\" * 1000000 }'",
+      "display_meta": {
+        "severity_color": "#FF0000",
+        "highlight_lines": [
+          3,
+          9
+        ],
+        "fix_color": "#1E90FF"
+      }
+    }
+  ],
+  "summary": {
+    "totalIssues": 2,
+    "highSeverity": 1,
+    "recommendation": "High 등급 취약점을 우선적으로 수정하세요."
+  },
+  "generatedAt": "2025-11-28T13:58:48.111Z"
+}

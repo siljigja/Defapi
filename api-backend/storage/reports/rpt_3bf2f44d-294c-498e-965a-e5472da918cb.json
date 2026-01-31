@@ -1,0 +1,33 @@
+{
+  "id": "rpt_3bf2f44d-294c-498e-965a-e5472da918cb",
+  "scanId": "scan_b16c7e53-98e7-4e40-92ef-ca25f3dde7f5",
+  "projectId": "prj_50826cae-c9b3-4753-81e2-60742204c749",
+  "userId": "usr_c4df36fc-24d6-4f79-9763-15ee58a45566",
+  "issues": [
+    {
+      "id": "SQLI-001",
+      "name": "SQL Injection 가능성(문자열 결합을 통한 취약한 쿼리)",
+      "description": "req.body.user 및 req.body.pass 값을 직접 문자열 보간으로 SQL 쿼리에 삽입하면 SQL 주입 공격이 가능해진다. 공격자가 입력에 악의적 문자열을 포함하면 의도치 않은 데이터 노출/변조가 발생할 수 있다. 안전한 방법은 파라미터화된 쿼리(Prepared Statements) 사용 또는 입력값 이스케이프를 적용하는 것이다. 또한 로그에 전체 SQL을 남기지 않도록 주의한다.\n예: const sql = `SELECT * FROM users WHERE name='${req.body.user}' AND pass='${req.body.pass}'`; // unsafe concat",
+      "fix_code": "/* 최소 수정: 파라미터화된 쿼리 사용, DB 클라이언트 존재 가정 */\nconst sql = 'SELECT * FROM users WHERE name = ? AND pass = ?';\nconst params = [req.body.user, req.body.pass];\ndb.query(sql, params, (err, results) => {\n  if (err) {\n    console.error('DB query error:', err);\n    return res.status(500).send('Internal Server Error');\n  }\n  res.json(results);\n});",
+      "severity": "High",
+      "file_path": "high1_sql_injection.js",
+      "start_line": 6,
+      "end_line": 8,
+      "confidence": 0.85,
+      "display_meta": {
+        "severity_color": "#FF8C00",
+        "highlight_lines": [
+          6,
+          8
+        ],
+        "fix_color": "#1E90FF"
+      }
+    }
+  ],
+  "summary": {
+    "totalIssues": 1,
+    "highSeverity": 1,
+    "recommendation": "High 등급 취약점을 우선적으로 수정하세요."
+  },
+  "generatedAt": "2025-12-04T06:04:08.589Z"
+}

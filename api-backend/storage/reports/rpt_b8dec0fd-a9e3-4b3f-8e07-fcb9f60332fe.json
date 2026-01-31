@@ -1,0 +1,34 @@
+{
+  "id": "rpt_b8dec0fd-a9e3-4b3f-8e07-fcb9f60332fe",
+  "scanId": "scan_1f47dbc8-78bb-4457-a1d5-71907dde9475",
+  "projectId": "prj_e2702f83-0f14-4974-afe3-5c8993258b6b",
+  "userId": "usr_af89c19c-e6cb-4a89-bac0-a78b8287a85d",
+  "issues": [
+    {
+      "id": "ISSUE-001-eval-rce",
+      "name": "Untrusted eval() on user-controlled input -> Remote Code Execution (RCE)",
+      "description": "코드 스니펫:\n  const expr = req.query.expr as string;\n  const result = eval(expr);\n  res.send(String(result));\n설명: req.query.expr를 그대로 eval()에 전달하고 있어 공격자가 임의의 자바스크립트 코드를 실행할 수 있습니다 (CWE-94). 이로 인해 원격 코드 실행, 서버 정보 유출, 권한 상승 등 치명적 영향이 발생할 수 있습니다. 외부 입력은 전혀 신뢰할 수 없으므로 eval 사용은 즉시 제거 또는 안전한 평가기로 대체해야 합니다.",
+      "fix_code": "// 전제조건: npm install mathjs\nimport express from 'express';\nimport { evaluate } from 'mathjs';\nconst app = express();\napp.get('/calc82', (req, res) => {\n  const expr = String(req.query.expr || '');\n  // 허용되는 문자만 허용: 숫자, 공백, 소수점, 사칙연산, 괄호\n  if (!/^[0-9+\\-*/().\\s]+$/.test(expr) || expr.trim() === '') {\n    return res.status(400).send('Invalid expression');\n  }\n  try {\n    // mathjs의 evaluate를 사용하여 안전하게 수식 계산\n    const result = evaluate(expr);\n    res.send(String(result));\n  } catch (err) {\n    res.status(400).send('Invalid expression');\n  }\n});\napp.listen(9582);\n",
+      "severity": "Critical",
+      "file_path": "calc_eval_82.ts",
+      "start_line": 4,
+      "end_line": 6,
+      "confidence": 0.95,
+      "exploit_example": "읽기 전용 예시 (무해): curl 'http://localhost:9582/calc82?expr=1%2B2'  # 결과: 3",
+      "display_meta": {
+        "severity_color": "#FF0000",
+        "highlight_lines": [
+          4,
+          6
+        ],
+        "fix_color": "#007BFF"
+      }
+    }
+  ],
+  "summary": {
+    "totalIssues": 1,
+    "highSeverity": 1,
+    "recommendation": "High 등급 취약점을 우선적으로 수정하세요."
+  },
+  "generatedAt": "2025-12-01T09:09:22.532Z"
+}

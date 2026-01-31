@@ -1,0 +1,34 @@
+{
+  "id": "rpt_48bde740-4337-4f91-87d1-4fdc7c0119b9",
+  "scanId": "scan_b4d89c8c-2131-4b1a-92fa-5d76c02fbcdd",
+  "projectId": "prj_50826cae-c9b3-4753-81e2-60742204c749",
+  "userId": "usr_c4df36fc-24d6-4f79-9763-15ee58a45566",
+  "issues": [
+    {
+      "id": "ISSUE-001",
+      "name": "Insecure temporary file creation (predictable filename)",
+      "description": "임시 파일명에 사용자가 제공한 값을 포함해 예측 가능한 이름을 생성합니다.\ntmp 디렉터리에서 고정 패턴의 파일명을 만들며 TOCTTOU 취약점을 유발할 수 있습니다.\n다른 프로세스가 같은 이름의 파일을 먼저 생성하거나 덮어쓸 수 있어 데이터 손상/정보 누출 위험이 있습니다.\n권한 남용 가능성도 있으며, 비민감 데이터가 임시 파일에 남아 있을 수 있습니다.\n해결책은 무작위/비예측적 임시 파일을 사용하고 파일 삭제를 관리하는 것입니다.\nJava의 Files.createTempFile 또는 File.createTempFile을 사용하고 필요 시 DeleteOnExit를 추가합니다.\nprefix에 사용자 값을 사용하더라도 랜덤 시퀀스가 뒤따라야 보안성을 확보합니다.\n요약: 이 취약점은 예측 가능한 임시 파일명으로 인한 TOCTTOU 위험에 있습니다.",
+      "fix_code": "import java.io.*;\nimport java.nio.file.*;\n\npublic class Medium2InsecureTempFile {\n    public static void main(String[] args) throws Exception {\n        String user = args.length > 0 ? args[0] : \"guest\";\n        // Use a secure, unpredictable temp file in the system temp directory\n        Path temp = Files.createTempFile(\"cache_\" + user + \"_\", \".cache\");\n        try (BufferedWriter bw = Files.newBufferedWriter(temp)) {\n            bw.write(\"cache data\\n\");\n        }\n        // Ensure cleanup on exit\n        temp.toFile().deleteOnExit();\n        System.out.println(\"Saved to \" + temp.toAbsolutePath());\n    }\n}",
+      "severity": "High",
+      "file_path": "Medium2InsecureTempFile.java",
+      "start_line": 1,
+      "end_line": 12,
+      "confidence": 0.75,
+      "exploit_example": "동일 tmp dir에서 예측 가능한 파일명이 생성될 경우 TOCTTOU를 통해 파일 내용 노출, 덮어쓰기 등의 비파괴적/읽기 간섭이 발생할 수 있음(읽기 전용 시나리오에 한정).",
+      "display_meta": {
+        "severity_color": "#FF4D4F",
+        "highlight_lines": [
+          6,
+          7
+        ],
+        "fix_color": "#4D9CFF"
+      }
+    }
+  ],
+  "summary": {
+    "totalIssues": 1,
+    "highSeverity": 1,
+    "recommendation": "High 등급 취약점을 우선적으로 수정하세요."
+  },
+  "generatedAt": "2025-12-04T07:16:33.363Z"
+}

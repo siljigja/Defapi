@@ -1,0 +1,29 @@
+{
+  "id": "rpt_21765e38-d617-4a95-8218-422f36ce7196",
+  "scanId": "scan_5d92badf-b428-46c7-b779-eee09c2ec68f",
+  "projectId": "prj_57c74e08-1117-42ae-9e17-f8b72e1a1eb8",
+  "userId": "usr_260fc8fa-42fc-4635-949e-8e1ec90bf597",
+  "issues": [
+    {
+      "id": "ISSUE-001",
+      "name": "SQL Injection 취약점: 문자열 직접 연결으로 인한 안전하지 않은 쿼리",
+      "description": "타깃 취약점: 사용자 입력을 SQL 쿼리에 문자열로 직접 연결하여 SQL Injection 가능성이 있다.\n원인: 동적 쿼리 구성에서 문자열 연결(concatenation) 미처리.\n영향: 데이터 노출, 비인가 조회 및 수정 가능성.\n예시: 입력 값이 쿼리의 구문으로 해석될 수 있다.\n분석: 이 코드는 신뢰할 수 없는 입력에 대해 쿼리 구문을 바꿀 수 있게 한다.\n수정 방향: PreparedStatement를 사용하고 파라미터 바인딩으로 입력을 안전하게 처리한다.\n추가 권고: 가능하면 자원 관리(try-with-resources)로 커넥션/스테이트먼트/리절트를 자동 해제한다.\n보완: 데이터베이스 자격증명은 코드 내에 하드코딩하지 말고 구성 파일에서 로드한다.",
+      "fix_code": "try (Connection conn = DriverManager.getConnection(\"jdbc:mysql://localhost/test\", \"root\", \"1234\");\n     PreparedStatement pstmt = conn.prepareStatement(\"SELECT * FROM users WHERE username = ?\")) {\n    pstmt.setString(1, userInput);\n    try (ResultSet rs = pstmt.executeQuery()) {\n        while (rs.next()) {\n            System.out.println(\"User: \" + rs.getString(\"username\"));\n        }\n    }\n}",
+      "severity": "High",
+      "file_path": "vuln_code.java",
+      "start_line": null,
+      "end_line": null,
+      "confidence": 0.87,
+      "display_meta": {
+        "severity_color": "#E74C3C",
+        "fix_color": "#3498DB"
+      }
+    }
+  ],
+  "summary": {
+    "totalIssues": 1,
+    "highSeverity": 1,
+    "recommendation": "High 등급 취약점을 우선적으로 수정하세요."
+  },
+  "generatedAt": "2025-12-04T02:24:31.477Z"
+}

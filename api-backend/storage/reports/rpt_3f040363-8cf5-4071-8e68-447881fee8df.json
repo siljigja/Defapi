@@ -1,0 +1,33 @@
+{
+  "id": "rpt_3f040363-8cf5-4071-8e68-447881fee8df",
+  "scanId": "scan_7b4013eb-4b4d-44b5-a58c-64775a5919dc",
+  "projectId": "prj_57c74e08-1117-42ae-9e17-f8b72e1a1eb8",
+  "userId": "usr_260fc8fa-42fc-4635-949e-8e1ec90bf597",
+  "issues": [
+    {
+      "id": "VULN_SQL_INJ_001",
+      "name": "SQL Injection via dynamic string concatenation",
+      "description": "문자열 연결로 SQL문이 구성되고 사용자 입력이 직접 쿼리에 삽입되어 SQL Injection 취약점이 발생합니다. Statement 사용으로 파라미터 바인딩이 누락되어 외부 입력에 의해 쿼리가 변경될 수 있습니다. 위험: 비인가 데이터 조회/유출, 데이터 무결성 훼손 가능성. 원인: 입력 검증 부재 및 매개변수화 미적용. 권장: PreparedStatement로 파라미터를 바인딩하고, 필요한 경우 최소권한 DB 계정 사용. 자격증명은 외부에서 주입되지 않도록 관리.",
+      "fix_code": "import java.sql.*;\\n\\npublic class VulnerableSQLFixed {\\n    public static void main(String[] args) throws Exception {\\n        String userInput = \"' OR '1'='1\"; // 예시 입력은 프로덕션에서 외부 입력으로 대체\\n        String url = \"jdbc:mysql://localhost/test\";\\n        String user = System.getenv(\"DB_USER\");\\n        String password = System.getenv(\"DB_PASSWORD\");\\n\\n        try (Connection conn = DriverManager.getConnection(url, user, password)) {\\n            String query = \"SELECT * FROM users WHERE username = ?\";\\n            try (PreparedStatement pstmt = conn.prepareStatement(query)) {\\n                pstmt.setString(1, userInput);\\n                try (ResultSet rs = pstmt.executeQuery()) {\\n                    while (rs.next()) {\\n                        System.out.println(\"User: \" + rs.getString(\"username\"));\\n                    }\\n                }\\n            }\\n        }\\n    }\\n}",
+      "severity": "High",
+      "file_path": "index.js",
+      "start_line": 1,
+      "end_line": 25,
+      "confidence": 0.92,
+      "display_meta": {
+        "severity_color": "#FF4500",
+        "highlight_lines": [
+          1,
+          5
+        ],
+        "fix_color": "#4CAF50"
+      }
+    }
+  ],
+  "summary": {
+    "totalIssues": 1,
+    "highSeverity": 1,
+    "recommendation": "High 등급 취약점을 우선적으로 수정하세요."
+  },
+  "generatedAt": "2025-12-04T03:38:45.694Z"
+}

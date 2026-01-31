@@ -1,0 +1,66 @@
+{
+  "id": "rpt_709452cb-53c2-4b07-880e-4d7837507c3c",
+  "scanId": "scan_28ee4f2e-54bb-4fb9-a341-1f2ee7669399",
+  "projectId": "prj_cf61e847-ff86-4c79-97c0-482ca4bb690f",
+  "userId": "usr_5b401f79-3178-4823-b709-46f1127316df",
+  "issues": [
+    {
+      "id": "ISSUE-001-rce-runtime-exec",
+      "name": "Remote command execution via Runtime.exec with unsanitized input (RCE)",
+      "description": "Code snippet:\n    String body = new String(exchange.getRequestBody().readAllBytes());\n    Runtime.getRuntime().exec(\"/bin/sh -c \" + body);\n\n위 코드는 HTTP 요청 본문(body)을 그대로 셸에 이어붙여 '/bin/sh -c'로 실행합니다. 외부 입력이 종단점에서 그대로 시스템 셸로 전달되므로 임의 코드 실행(RCE)이 가능하며, 인증·검증이 없어 누구나 명령을 실행할 수 있습니다. (CWE-78, CWE-94)\n",
+      "fix_code": "/* Preconditions: replace SECRET_TOKEN with a strong secret, and install server-side allowed scripts at the paths used below. This handler avoids invoking a shell and uses a whitelist. */\nimport com.sun.net.httpserver.HttpServer;\nimport com.sun.net.httpserver.HttpExchange;\nimport java.io.*;\nimport java.net.InetSocketAddress;\nimport java.nio.charset.StandardCharsets;\nimport java.util.*;\n\npublic class ShellHook49 {\n    private static final Set<String> ALLOWED = Set.of(\"deploy\", \"status\");\n    private static final String SECRET = \"ChangeMeSecretToken\"; // replace with secure secret\n\n    public static void main(String[] args) throws IOException {\n        HttpServer server = HttpServer.create(new InetSocketAddress(8129, 0));\n        server.createContext(\"/deploy49\", exchange -> {\n            try {\n                if (!\"POST\".equalsIgnoreCase(exchange.getRequestMethod())) {\n                    exchange.sendResponseHeaders(405, -1);\n                    return;\n                }\n                List<String> auth = exchange.getRequestHeaders().get(\"Authorization\");\n                if (auth == null || auth.isEmpty() || !auth.get(0).equals(\"Bearer \" + SECRET)) {\n                    exchange.sendResponseHeaders(401, -1);\n                    return;\n                }\n                InputStream is = exchange.getRequestBody();\n                ByteArrayOutputStream baos = new ByteArrayOutputStream();\n                byte[] buf = new byte[1024];\n                int r; int total = 0; final int MAX_BODY = 4096;\n                while ((r = is.read(buf)) != -1) {\n                    total += r;\n                    if (total > MAX_BODY) { exchange.sendResponseHeaders(413, -1); return; }\n                    baos.write(buf, 0, r);\n                }\n                String body = baos.toString(StandardCharsets.UTF_8);\n                String cmd = body.trim().split(\"\\\\s+\")[0];\n                if (!ALLOWED.contains(cmd)) { exchange.sendResponseHeaders(403, -1); return; }\n\n                List<String> cmdArray;\n                if (\"deploy\".equals(cmd)) {\n                    cmdArray = Arrays.asList(\"/usr/bin/deploy_script\", \"--safe-flag\");\n                } else {\n                    cmdArray = Arrays.asList(\"/usr/bin/status_script\");\n                }\n                ProcessBuilder pb = new ProcessBuilder(cmdArray);\n                pb.redirectErrorStream(true);\n                Process p = pb.start();\n                try (InputStream ris = p.getInputStream(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {\n                    byte[] ob = new byte[1024]; int n; int ototal = 0; final int MAX_OUT = 8192;\n                    while ((n = ris.read(ob)) != -1) {\n                        ototal += n; if (ototal > MAX_OUT) break;\n                        out.write(ob, 0, n);\n                    }\n                    p.waitFor();\n                    byte[] resp = out.toByteArray();\n                    exchange.sendResponseHeaders(200, resp.length);\n                    exchange.getResponseBody().write(resp);\n                }\n            } catch (Exception e) {\n                exchange.sendResponseHeaders(500, -1);\n            } finally {\n                exchange.close();\n            }\n        });\n        server.start();\n    }\n}\n",
+      "severity": "Critical",
+      "file_path": "ShellHook49.java",
+      "start_line": 9,
+      "end_line": 10,
+      "confidence": 0.95,
+      "exploit_example": "Non-destructive read-only check (do not run destructive commands):\ncurl -sS -X POST http://TARGET:8129/deploy49 -d 'id'\n(If vulnerable, the server executes `id` and returns output.)",
+      "display_meta": {
+        "severity_color": "#FF0000",
+        "highlight_lines": [
+          9,
+          10
+        ],
+        "fix_color": "#1E90FF"
+      }
+    },
+    {
+      "id": "ISSUE-002-missing-auth",
+      "name": "No authentication or authorization on deploy endpoint",
+      "description": "Code snippet:\n    server.createContext(\"/deploy49\", exchange -> {\n        String body = new String(exchange.getRequestBody().readAllBytes());\n        Runtime.getRuntime().exec(\"/bin/sh -c \" + body);\n\n현재 엔드포인트는 누구나 접근 가능하며 인증·권한 검사를 수행하지 않습니다. 인증 부재는 정보 유출 및 권한 없는 명령 실행을 가능하게 합니다. 최소한 토큰 기반 인증(예: Bearer token) 또는 mTLS를 추가해야 합니다.\n",
+      "fix_code": "/* Minimal patch: require a fixed bearer token in Authorization header. Replace SECRET_TOKEN with a secure value and rotate regularly. */\n// inside handler, before processing body\nList<String> auth = exchange.getRequestHeaders().get(\"Authorization\");\nfinal String SECRET_TOKEN = \"ChangeMeSecretToken\"; // precondition: replace securely\nif (auth == null || auth.isEmpty() || !auth.get(0).equals(\"Bearer \" + SECRET_TOKEN)) {\n    exchange.sendResponseHeaders(401, -1);\n    exchange.close();\n    return;\n}\n",
+      "severity": "High",
+      "file_path": "ShellHook49.java",
+      "start_line": 8,
+      "end_line": 14,
+      "confidence": 0.9,
+      "display_meta": {
+        "severity_color": "#FF8C00",
+        "highlight_lines": [
+          8,
+          14
+        ]
+      }
+    },
+    {
+      "id": "ISSUE-003-unbounded-body-dos",
+      "name": "Unrestricted request-body size and synchronous execution (DoS risk)",
+      "description": "Code snippet:\n    String body = new String(exchange.getRequestBody().readAllBytes());\n\nThe code reads the entire request body into memory without limits and then blocks while executing a command. An attacker can send very large bodies or many concurrent requests to exhaust memory or threads, causing denial of service. Apply a maximum size limit and handle execution asynchronously with timeouts.\n",
+      "fix_code": "/* Minimal change: read body with a size cap and return 413 if exceeded. */\nInputStream is = exchange.getRequestBody();\nByteArrayOutputStream baos = new ByteArrayOutputStream();\nbyte[] buf = new byte[1024];\nint r; int total = 0; final int MAX_BODY = 4096; // 4 KB limit\nwhile ((r = is.read(buf)) != -1) {\n    total += r;\n    if (total > MAX_BODY) { exchange.sendResponseHeaders(413, -1); exchange.close(); return; }\n    baos.write(buf, 0, r);\n}\nString body = baos.toString(java.nio.charset.StandardCharsets.UTF_8);\n",
+      "severity": "Medium",
+      "file_path": "ShellHook49.java",
+      "start_line": 9,
+      "end_line": 9,
+      "confidence": 0.8,
+      "display_meta": {
+        "severity_color": "#FFC107"
+      }
+    }
+  ],
+  "summary": {
+    "totalIssues": 3,
+    "highSeverity": 2,
+    "recommendation": "High 등급 취약점을 우선적으로 수정하세요."
+  },
+  "generatedAt": "2025-11-28T14:40:08.021Z"
+}

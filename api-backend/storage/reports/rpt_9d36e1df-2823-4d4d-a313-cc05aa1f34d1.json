@@ -1,0 +1,29 @@
+{
+  "id": "rpt_9d36e1df-2823-4d4d-a313-cc05aa1f34d1",
+  "scanId": "scan_77bc0695-f2a0-45a3-8001-32f9a3372722",
+  "projectId": "prj_cf61e847-ff86-4c79-97c0-482ca4bb690f",
+  "userId": "usr_5b401f79-3178-4823-b709-46f1127316df",
+  "issues": [
+    {
+      "id": "ISSUE-1",
+      "name": "컨텍스트 부족(가정 기반 보고)",
+      "description": "취약점을 확인하기에 입력 컨텍스트가 부족합니다. 더 많은 코드/스펙을 제공해 주세요.",
+      "fix_code": "// 더 많은 코드 스니펫 또는 OpenAPI 문서를 제공하세요.",
+      "severity": "Low",
+      "file_path": "authJwt.js",
+      "start_line": null,
+      "end_line": null,
+      "confidence": 0.25,
+      "display_meta": {
+        "severity_color": "#4caf50",
+        "highlight_lines": []
+      }
+    }
+  ],
+  "summary": {
+    "totalIssues": 1,
+    "highSeverity": 0,
+    "recommendation": "발견된 취약점이 적습니다. 기본 보안 점검을 계속 유지하세요."
+  },
+  "generatedAt": "2025-11-28T08:31:32.394Z"
+}

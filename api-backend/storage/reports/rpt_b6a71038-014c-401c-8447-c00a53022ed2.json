@@ -1,0 +1,29 @@
+{
+  "id": "rpt_b6a71038-014c-401c-8447-c00a53022ed2",
+  "scanId": "scan_9bd7e5de-c21d-42e8-bd2c-0497e88dd1bf",
+  "projectId": "prj_cf61e847-ff86-4c79-97c0-482ca4bb690f",
+  "userId": "usr_5b401f79-3178-4823-b709-46f1127316df",
+  "issues": [
+    {
+      "id": "ISSUE-0001",
+      "name": "입력 없음 코드의 기본 보안 취약점 없음",
+      "description": "제공된 코드에는 외부 입력이 없고 Hello, World!를 출력하는 단순 코드로 보안 취약점은 탐지되지 않습니다. 다만 런타임 예외에 대비한 비파괴적 예외 처리의 예시를 제시합니다. 아래 코드는 기존 코드를 try-catch로 감싸는 최소 수정안입니다. 비파괴적 실패 처리로 시스템 가용성을 높일 수 있습니다.",
+      "fix_code": "// 비파괴적 예외 처리 예시(최소 수정안)\ntry {\n    Console.WriteLine(\"Hello, World!\");\n} catch (Exception) {\n    // 로그 남김 없이 실패를 비파괴적으로 처리\n}",
+      "severity": "Low",
+      "file_path": ".cs",
+      "start_line": null,
+      "end_line": null,
+      "confidence": 0.35,
+      "display_meta": {
+        "severity_color": "#1E90FF",
+        "fix_color": "#1E90FF"
+      }
+    }
+  ],
+  "summary": {
+    "totalIssues": 1,
+    "highSeverity": 0,
+    "recommendation": "발견된 취약점이 적습니다. 기본 보안 점검을 계속 유지하세요."
+  },
+  "generatedAt": "2025-12-05T00:50:21.142Z"
+}

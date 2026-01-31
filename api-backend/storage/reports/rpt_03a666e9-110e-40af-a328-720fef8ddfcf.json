@@ -1,0 +1,93 @@
+{
+  "id": "rpt_03a666e9-110e-40af-a328-720fef8ddfcf",
+  "scanId": "scan_d2b426a3-467b-4905-9882-49dc3f070342",
+  "projectId": "prj_cf61e847-ff86-4c79-97c0-482ca4bb690f",
+  "userId": "usr_5b401f79-3178-4823-b709-46f1127316df",
+  "issues": [
+    {
+      "id": "ISSUE-001",
+      "name": "민감한 액세스 토큰 로그 노출 (정보 유출)",
+      "description": "관련 코드 스니펫:\n54: const accessToken = tokenResponse.data.access_token;\n55: if (!accessToken) {\n56:   logger.error('GitHub OAuth 토큰 발급 실패', { response: tokenResponse.data });\n57:   throw new Error('GitHub 액세스 토큰 발급에 실패했습니다.');\n58: }\n위험 설명: 토큰 발급 실패 로그에 tokenResponse.data 전체를 기록하면 access_token 등 민감한 값이 로그에 남아 로그 접근 권한이 있는 내부자 또는 침해자에게 유출될 수 있습니다. 이는 계정 탈취 및 권한 상승으로 이어질 수 있습니다.",
+      "fix_code": "// 전제: logger.error 사용 시 민감 정보는 마스킹하여 기록합니다.\n// 수정: 토큰이 없을 때 원본 응답 전체를 기록하지 않고 민감 필드를 마스킹\nconst accessToken = tokenResponse.data && tokenResponse.data.access_token;\nif (!accessToken) {\n  // 민감 정보 마스킹\n  const sanitized = Object.assign({}, tokenResponse.data);\n  if (sanitized && sanitized.access_token) sanitized.access_token = '[REDACTED]';\n  logger.error('GitHub OAuth 토큰 발급 실패', { response: sanitized });\n  throw new Error('GitHub 액세스 토큰 발급에 실패했습니다.');\n}",
+      "severity": "High",
+      "file_path": "oauthService.js",
+      "start_line": 54,
+      "end_line": 58,
+      "confidence": 0.95,
+      "exploit_example": "로그 저장소(ELK, CloudWatch 등)에 접근 권한이 있는 공격자가 'GitHub OAuth 토큰 발급 실패' 로그를 검색하면 '[REDACTED]' 대신 실제 access_token을 획득할 수 있습니다(비파괴적 확인: 로그 항목 조회).",
+      "display_meta": {
+        "severity_color": "#FF4500",
+        "highlight_lines": [
+          54,
+          57
+        ],
+        "fix_color": "#1E90FF"
+      }
+    },
+    {
+      "id": "ISSUE-002",
+      "name": "OAuth 코드 흐름에서 상태 확인(state/CSRF) 미검증",
+      "description": "관련 코드 스니펫:\n36: const exchangeGithubCode = async (code) => {\n41:   const tokenResponse = await axios.post('https://github.com/login/oauth/access_token', ...);\n현재 구현은 전달된 authorization code만으로 토큰을 교환합니다. OAuth 인증 코드 흐름에서 state 파라미터를 검증하지 않으면 CSRF 스타일의 인증 코드 교환 공격이 가능하여 사용자가 의도하지 않은 계정으로 로그인될 수 있습니다.",
+      "fix_code": "// 전제: 컨트롤러(라우트)에서 사용자의 세션에 저장된 expectedState를 이 함수에 전달해야 합니다.\n// 수정: exchangeGithubCode가 expectedState를 인자로 받아 state 검증을 수행\nconst exchangeGithubCode = async (code, receivedState, expectedState) => {\n  // 입력 검증 (간단히 문자열 확인)\n  if (typeof code !== 'string' || !code.trim()) throw new Error('유효한 code가 필요합니다.');\n  if (typeof expectedState === 'string') {\n    if (receivedState !== expectedState) throw new Error('OAuth state 검증 실패.');\n  }\n  // 기존 토큰 교환 로직 계속\n  if (!config.oauth.githubClientId || !config.oauth.githubClientSecret) {\n    throw new Error('GitHub OAuth 환경 변수가 설정되지 않았습니다.');\n  }\n  const tokenResponse = await axios.post(\n    'https://github.com/login/oauth/access_token',\n    { client_id: config.oauth.githubClientId, client_secret: config.oauth.githubClientSecret, code },\n    { headers: { Accept: 'application/json' }, timeout: 10000 }\n  );\n  // ... 이하 기존 로직 유지\n};",
+      "severity": "High",
+      "file_path": "oauthService.js",
+      "start_line": 36,
+      "end_line": 46,
+      "confidence": 0.75,
+      "exploit_example": "비파괴적 확인: 클라이언트에서 잘못된 또는 외부에서 생성한 state 값을 보내고 서버가 이를 무시하면, 다른 사용자의 인증 코드로 로그인 시도 시도가 성공 여부(읽기 전용)를 관찰할 수 있습니다.",
+      "display_meta": {
+        "severity_color": "#FF4500",
+        "highlight_lines": [
+          36,
+          46
+        ],
+        "fix_color": "#1E90FF"
+      }
+    },
+    {
+      "id": "ISSUE-003",
+      "name": "외부 요청(axios) 예외 처리 미흡 — 오류 정보 유출 및 서비스 불안정",
+      "description": "관련 코드 스니펫:\n41:   const tokenResponse = await axios.post(...);\n60:   const userResponse = await axios.get('https://api.github.com/user', ...);\n65:   const emailResponse = await axios.get('https://api.github.com/user/emails', ...);\n현재 모든 axios 호출이 직접 await 되어 실패 시 호출자에게 원시 예외(스택, 내부 에러 메시지)가 전파될 수 있습니다. 이로 인해 내부 구현 정보가 유출되거나 서비스가 비정상 종료될 수 있습니다.",
+      "fix_code": "// 전제: 비즈니스 레이어로 의미있는 에러만 전파하고 내부 오류는 마스킹합니다.\n// 수정: axios 호출을 try/catch로 감싸고 안전한 메시지로 재발생시킵니다.\nlet tokenResponse;\ntry {\n  tokenResponse = await axios.post(\n    'https://github.com/login/oauth/access_token',\n    { client_id: config.oauth.githubClientId, client_secret: config.oauth.githubClientSecret, code },\n    { headers: { Accept: 'application/json' }, timeout: 10000 }\n  );\n} catch (err) {\n  // 내부 오류는 상세히 기록하되(운영 로그) 외부에는 일반화된 메시지 반환\n  logger.error('GitHub 토큰 교환 중 오류', { err: err && err.message });\n  throw new Error('외부 인증 공급자와의 통신 중 오류가 발생했습니다.');\n}\n// userResponse, emailResponse도 동일한 패턴으로 보호해야 합니다.",
+      "severity": "Medium",
+      "file_path": "oauthService.js",
+      "start_line": 41,
+      "end_line": 68,
+      "confidence": 0.9,
+      "exploit_example": "비파괴적 확인: GitHub API가 일시적으로 오류를 반환할 때(예: 5xx), 현재 함수가 원시 예외를 전파하는지 확인하면(읽기 전용) 스택트레이스가 응답에 포함되는지 확인할 수 있습니다.",
+      "display_meta": {
+        "severity_color": "#FFA500",
+        "highlight_lines": [
+          41,
+          68
+        ],
+        "fix_color": "#1E90FF"
+      }
+    },
+    {
+      "id": "ISSUE-004",
+      "name": "입력값 유효성 검사 부족 (idToken, code)",
+      "description": "관련 코드 스니펫:\n15: const verifyGoogleIdToken = async (idToken) => {\n36: const exchangeGithubCode = async (code) => {\n현재 함수들이 들어오는 idToken 혹은 code 값에 대해 타입·길이·형식 검증을 수행하지 않습니다. 잘못된 타입의 입력이 전달되면 라이브러리 오류가 발생하거나, 예기치 않은 동작이 초래될 수 있습니다.",
+      "fix_code": "// 전제: 간단한 타입/빈값 체크를 추가하여 안전성을 높입니다.\nconst verifyGoogleIdToken = async (idToken) => {\n  if (typeof idToken !== 'string' || !idToken.trim()) throw new Error('유효한 idToken이 필요합니다.');\n  if (!config.oauth.googleClientId) {\n    throw new Error('GOOGLE_CLIENT_ID 환경 변수가 설정되지 않았습니다.');\n  }\n  // 기존 로직 계속\n};\n\nconst exchangeGithubCode = async (code) => {\n  if (typeof code !== 'string' || !code.trim()) throw new Error('유효한 code가 필요합니다.');\n  // 기존 로직 계속\n};",
+      "severity": "Low",
+      "file_path": "oauthService.js",
+      "start_line": 15,
+      "end_line": 38,
+      "confidence": 0.9,
+      "display_meta": {
+        "severity_color": "#FFD700",
+        "highlight_lines": [
+          15,
+          38
+        ],
+        "fix_color": "#1E90FF"
+      }
+    }
+  ],
+  "summary": {
+    "totalIssues": 4,
+    "highSeverity": 2,
+    "recommendation": "High 등급 취약점을 우선적으로 수정하세요."
+  },
+  "generatedAt": "2025-11-28T14:32:18.982Z"
+}

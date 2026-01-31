@@ -1,0 +1,33 @@
+{
+  "id": "rpt_e95234ca-4ba9-4975-b164-16598a348fc5",
+  "scanId": "scan_d9d3d4a7-817f-4aba-8570-75169d2852ea",
+  "projectId": "prj_57c74e08-1117-42ae-9e17-f8b72e1a1eb8",
+  "userId": "usr_260fc8fa-42fc-4635-949e-8e1ec90bf597",
+  "issues": [
+    {
+      "id": "VULN_SQLI_001",
+      "name": "SQL Injection via string concatenation with Statement",
+      "description": "쿼리 문자열에 userInput을 직접 연결하여 SQL 인젝션 취약점이 발생합니다. 외부 입력이 쿼리에 그대로 반영되면 데이터 노출 또는 비정상적인 동작이 발생할 수 있습니다. 이 예시는 SELECT 문에서 파라미터 바인딩이 누락된 전형적인 취약 구성입니다. Statement를 사용하고 문자열 연결로 쿼리를 구성했습니다. 취약 부분은 query 문자열 구성과 실행 시점의 파라미터 바인딩 부재입니다. 가능한 위험으로는 인증 우회나 민감 데이터 노출이 있습니다. 하드코딩 자격증명도 보안상 주의가 필요합니다.",
+      "fix_code": "import java.sql.*;\n\npublic class VulnerableSQL {\n    public static void main(String[] args) throws Exception {\n        String userInput = \"' OR '1'='1\";\n        Connection conn = DriverManager.getConnection(\"jdbc:mysql://localhost/test\", \"root\", \"1234\");\n\n        String query = \"SELECT * FROM users WHERE username = ?\";\n        PreparedStatement pstmt = conn.prepareStatement(query);\n        pstmt.setString(1, userInput);\n        ResultSet rs = pstmt.executeQuery();\n\n        while(rs.next()) {\n            System.out.println(\"User: \" + rs.getString(\"username\"));\n        }\n    }\n}\n",
+      "severity": "High",
+      "file_path": "index.js",
+      "start_line": 5,
+      "end_line": 15,
+      "confidence": 0.85,
+      "display_meta": {
+        "severity_color": "#ff8c00",
+        "highlight_lines": [
+          9,
+          11
+        ],
+        "fix_color": "#1e90ff"
+      }
+    }
+  ],
+  "summary": {
+    "totalIssues": 1,
+    "highSeverity": 1,
+    "recommendation": "High 등급 취약점을 우선적으로 수정하세요."
+  },
+  "generatedAt": "2025-12-04T04:01:33.640Z"
+}

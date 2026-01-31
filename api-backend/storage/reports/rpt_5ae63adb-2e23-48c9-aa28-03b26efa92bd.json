@@ -1,0 +1,34 @@
+{
+  "id": "rpt_5ae63adb-2e23-48c9-aa28-03b26efa92bd",
+  "scanId": "scan_f3814baf-fce0-48c2-a8e5-25d7d030a264",
+  "projectId": "prj_9f8c59f4-cabb-49c4-90a4-66e964fdd1a6",
+  "userId": "usr_3ad07c53-3785-4b7b-8809-f38cf110dbed",
+  "issues": [
+    {
+      "id": "ISSUE-001",
+      "name": "Untrusted dynamic require from user-controlled input",
+      "description": "app.get('/plugin', ...)에서 req.query.name 값을 직접 require로 로드한다. 이는 사용자가 제어하는 경로를 통해 임의의 로컬 모듈이 로드되고 실행될 수 있어 서버 측 코드 실행(RCE) 위험이 있다. 모듈 로딩 시 부수 효과가 발생할 수도 있다. 입력값이 정당한 모듈 이름인지 검증이 없어 악용 여지가 있다. 이로 인해 정보 유출, 파일 시스템 접근, 서비스 중단 등의 부작용 가능성도 있다.",
+      "fix_code": "const path = require('path');\nconst PLUGIN_DIR = path.resolve(__dirname, 'plugins');\n\napp.get('/plugin', (req, res) => {\n  const name = req.query.name;\n  if (typeof name !== 'string' || name.includes('..') || path.isAbsolute(name)) {\n    return res.status(400).send('Invalid module');\n  }\n  const pluginPath = path.resolve(PLUGIN_DIR, name);\n  if (!pluginPath.startsWith(PLUGIN_DIR + path.sep)) {\n    return res.status(400).send('Invalid module');\n  }\n  let mod;\n  try {\n    mod = require(pluginPath);\n  } catch (err) {\n    return res.status(500).send('Plugin load error');\n  }\n  if (typeof mod?.run === 'function') mod.run();\n  res.send('loaded');\n});",
+      "severity": "Critical",
+      "file_path": "critical2_unrestricted_require.js",
+      "start_line": 5,
+      "end_line": 6,
+      "confidence": 0.89,
+      "exploit_example": "공격 예시를 구체적으로 제시하지 않으며, 요지상 req.query.name을 통해 임의 모듈 로드를 유발하여 서버 측 코드 실행 가능성 향상을 설명.",
+      "display_meta": {
+        "severity_color": "#FF0000",
+        "highlight_lines": [
+          5,
+          6
+        ],
+        "fix_color": "#4A8B2F"
+      }
+    }
+  ],
+  "summary": {
+    "totalIssues": 1,
+    "highSeverity": 1,
+    "recommendation": "High 등급 취약점을 우선적으로 수정하세요."
+  },
+  "generatedAt": "2025-12-03T02:33:33.840Z"
+}

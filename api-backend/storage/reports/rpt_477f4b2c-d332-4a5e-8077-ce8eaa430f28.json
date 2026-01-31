@@ -1,0 +1,33 @@
+{
+  "id": "rpt_477f4b2c-d332-4a5e-8077-ce8eaa430f28",
+  "scanId": "scan_3c5adb79-6cd8-487f-8180-5ea2fa06c73b",
+  "projectId": "prj_9f8c59f4-cabb-49c4-90a4-66e964fdd1a6",
+  "userId": "usr_3ad07c53-3785-4b7b-8809-f38cf110dbed",
+  "issues": [
+    {
+      "id": "SSRF-001",
+      "name": "SSRF 취약점: 사용자 입력 URL에 대한 서버측 요청 처리",
+      "description": "제공된 코드가 sys.argv[1]으로 받은 URL을 urllib.request.urlopen으로 직접 호출하고 응답을 그대로 출력한다. SSRF 가능성으로 내부 서비스에 접근하거나 원격 자원을 남용할 수 있다. 입력 URL에 대한 검증이 없어 악의적 URL에 의해 서버 측에서 임의의 자원을 요청하게 된다. 타임아웃 부재와 허용된 호스트 목록 부재도 위험을 가중시킨다. 아래 수정은 URL 스킴/호스트의 허용 여부와 비공개 IP 차단, 간단한 타임아웃을 추가한다. 운영 환경에 맞춰 ALLOWED_HOSTS를 구성하라.",
+      "fix_code": "import sys, urllib.request, urllib.parse, socket, ipaddress\n\nALLOWED_HOSTS = {\"example.com\", \"api.example.com\"}  # 운영 환경에 맞춰 설정\nTIMEOUT = 5  # seconds\n\ndef is_private_ip(ip: str) -> bool:\n    try:\n        return ipaddress.ip_address(ip).is_private or ipaddress.ip_address(ip).is_loopback or ipaddress.ip_address(ip).is_reserved\n    except ValueError:\n        return True\n\ndef fetch_url(url: str) -> bytes:\n    parsed = urllib.parse.urlparse(url)\n    if parsed.scheme not in (\"http\", \"https\") or not parsed.netloc:\n        raise SystemExit(\"Invalid URL scheme or host\")\n    host = parsed.hostname\n    if host not in ALLOWED_HOSTS:\n        raise SystemExit(\"Host not allowed\")\n    ip = socket.gethostbyname(host)\n    if is_private_ip(ip):\n        raise SystemExit(\"Access to private/internal resources is denied\")\n    with urllib.request.urlopen(url, timeout=TIMEOUT) as resp:\n        return resp.read()\n\nif __name__ == \"__main__\":\n    if len(sys.argv) < 2:\n        raise SystemExit\n    data = fetch_url(sys.argv[1])\n    print(data.decode('utf-8', errors='replace'))",
+      "severity": "High",
+      "file_path": "critical3_ssrf.py",
+      "start_line": 1,
+      "end_line": 5,
+      "confidence": 0.84,
+      "display_meta": {
+        "severity_color": "#ff0000",
+        "highlight_lines": [
+          1,
+          5
+        ],
+        "fix_color": "#1e90ff"
+      }
+    }
+  ],
+  "summary": {
+    "totalIssues": 1,
+    "highSeverity": 1,
+    "recommendation": "High 등급 취약점을 우선적으로 수정하세요."
+  },
+  "generatedAt": "2025-12-03T00:27:51.714Z"
+}

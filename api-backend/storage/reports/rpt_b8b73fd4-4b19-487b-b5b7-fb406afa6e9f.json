@@ -1,0 +1,29 @@
+{
+  "id": "rpt_b8b73fd4-4b19-487b-b5b7-fb406afa6e9f",
+  "scanId": "scan_299eba16-7ed4-44c4-a6fd-80578915c2cd",
+  "projectId": "prj_cf61e847-ff86-4c79-97c0-482ca4bb690f",
+  "userId": "usr_5b401f79-3178-4823-b709-46f1127316df",
+  "issues": [
+    {
+      "id": "ISS-001",
+      "name": "비완전한 C 코드 스니펫(컴파일 실패 가능성)",
+      "description": "제공된 C 코드 조각은 독립적으로 컴파일 가능하지 않다. 함수 바디가 없고 필요한 헤더(#include <stdio.h>)가 누락되어 있다. 이로 인해 컴파일 에러가 발생할 수 있으며, 안전과 보안 측면에서도 예측 불가한 동작으로 이어질 수 있다. 만약 printf를 사용하려면 표준 입출력 헤더를 포함하고 main 함수를 구성해야 한다. 이 스니펫을 실제 애플리케이션에 통합하려면 맥락에 맞춘 수정이 필요하다.",
+      "fix_code": "// 최소한의 완전한 예제: STDIO 헤더 포함 및 main 함수 구성\n#include <stdio.h>\n\nint main(void) {\n    printf(\"Hello, World!\");\n    return 0;\n}",
+      "severity": "Low",
+      "file_path": "c",
+      "start_line": null,
+      "end_line": null,
+      "confidence": 0.65,
+      "exploit_example": "비재현: 이 코드 조각은 형식적 문제로 악용되진 않으며, 고정 문자열만 출력한다.",
+      "display_meta": {
+        "severity_color": "#1E90FF"
+      }
+    }
+  ],
+  "summary": {
+    "totalIssues": 1,
+    "highSeverity": 0,
+    "recommendation": "발견된 취약점이 적습니다. 기본 보안 점검을 계속 유지하세요."
+  },
+  "generatedAt": "2025-12-05T00:48:26.226Z"
+}

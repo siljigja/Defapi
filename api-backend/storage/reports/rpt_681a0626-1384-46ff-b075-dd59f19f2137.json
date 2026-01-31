@@ -1,0 +1,29 @@
+{
+  "id": "rpt_681a0626-1384-46ff-b075-dd59f19f2137",
+  "scanId": "scan_2229422c-a328-4855-9d29-f92966c7d050",
+  "projectId": "prj_78463d91-8f9f-4997-8b25-67f0f5c7c717",
+  "userId": "usr_4e1017ff-1dbd-48b3-ad7b-6e624fa8b6f1",
+  "issues": [
+    {
+      "id": "ISSUE-1",
+      "name": "컨텍스트 부족(가정 기반 보고)",
+      "description": "취약점을 확인하기에 입력 컨텍스트가 부족합니다. 더 많은 코드/스펙을 제공해 주세요.",
+      "fix_code": "// 더 많은 코드 스니펫 또는 OpenAPI 문서를 제공하세요.",
+      "severity": "Low",
+      "file_path": "oauthService.js",
+      "start_line": null,
+      "end_line": null,
+      "confidence": 0.25,
+      "display_meta": {
+        "severity_color": "#4caf50",
+        "highlight_lines": []
+      }
+    }
+  ],
+  "summary": {
+    "totalIssues": 1,
+    "highSeverity": 0,
+    "recommendation": "발견된 취약점이 적습니다. 기본 보안 점검을 계속 유지하세요."
+  },
+  "generatedAt": "2026-01-31T07:43:10.097Z"
+}

@@ -1,0 +1,54 @@
+{
+  "id": "rpt_28ff6961-70fa-480c-bec6-8a6964235aa7",
+  "scanId": "scan_38ff48c5-2eaf-4c47-8e03-fb63a68bceeb",
+  "projectId": "prj_cf61e847-ff86-4c79-97c0-482ca4bb690f",
+  "userId": "usr_5b401f79-3178-4823-b709-46f1127316df",
+  "issues": [
+    {
+      "id": "ISSUE-001",
+      "name": "비동기 호출 미대기로 인한 unhandled Promise rejection 및 호출자에 결과 미전달",
+      "description": "문제 코드 스니펫:\nconst analyzeContent = async ({ projectId, inputType, content, filePath }) =>\n  analyzeInput({\n    project_id: projectId || null,\n    input_type: inputType,\n    content,\n    file_path: filePath || null\n  });\n위 코드에서는 analyzeInput()의 Promise를 await하거나 반환(return)하지 않아 호출자가 결과를 받을 수 없고, analyzeInput 내부에서 예외가 발생하면 unhandled Promise rejection이 발생할 수 있습니다. 이는 프로세스 안정성 문제(서비스 충돌, 로그 누락)와 에러 추적 실패로 이어집니다.",
+      "fix_code": "// 전제: analyzerService.analyzeInput은 Promise를 반환합니다.\nconst analyzeContent = async ({ projectId, inputType, content, filePath }) => {\n  try {\n    // analyzeInput의 결과를 반환하고 rejection을 호출자가 처리하도록 함\n    return await analyzeInput({\n      project_id: projectId || null,\n      input_type: inputType,\n      content,\n      file_path: filePath || null\n    });\n  } catch (err) {\n    // 선택: 로그 후 재던지기(호출자에서 처리하게 함)\n    console.error('analyzeContent error:', err);\n    throw err;\n  }\n};\n\nmodule.exports = { analyzeContent };",
+      "severity": "High",
+      "file_path": "aiClient.js",
+      "start_line": 3,
+      "end_line": 9,
+      "confidence": 0.9,
+      "exploit_example": "비파괴적 재현: analyzeInput이 오류를 던지는 입력(예: 잘못된 포맷의 content)을 전달한 뒤, 호출자가 Promise 결과를 받지 못하고 콘솔/로그에 unhandled rejection 메시지가 기록되는지 확인합니다.",
+      "display_meta": {
+        "severity_color": "#FF4136",
+        "highlight_lines": [
+          3,
+          9
+        ],
+        "fix_color": "#1E90FF"
+      }
+    },
+    {
+      "id": "ISSUE-002",
+      "name": "입력값 무검증(유효성/길이/타입) — 잠재적 오용 및 자원소모 위험",
+      "description": "문제 코드 스니펫:\nanalyzeInput({\n  project_id: projectId || null,\n  input_type: inputType,\n  content,\n  file_path: filePath || null\n});\n모든 외부 입력(req.body 등)이 검증 없이 분석기(analyzerService)로 전달됩니다. 악의적 또는 과도한 크기의 content로 인해 자원 소모(메모리, CPU)·서비스 거부(DoS) 또는 내부 로직 오류가 발생할 수 있습니다. 또한 input_type/file_path가 예상 형식이 아닐 경우 downstream 에러를 유발할 수 있습니다.",
+      "fix_code": "// 단순 런타임 유효성 검사 예시(외부 라이브러리 사용 없이)\nconst MAX_CONTENT_BYTES = 200000; // 서비스 요구에 맞게 조정\nconst isString = v => typeof v === 'string' && v.length > 0;\n\nconst analyzeContent = async (params) => {\n  const { projectId, inputType, content, filePath } = params || {};\n\n  if (!isString(inputType) || !['code','openapi','curl_example','other'].includes(inputType)) {\n    throw new Error('invalid inputType');\n  }\n  if (!isString(content)) {\n    throw new Error('invalid content');\n  }\n  if (Buffer.byteLength(content, 'utf8') > MAX_CONTENT_BYTES) {\n    throw new Error('content too large');\n  }\n  if (filePath != null && typeof filePath !== 'string') {\n    throw new Error('invalid filePath');\n  }\n\n  // 안전하게 analyzeInput 호출(에러는 호출자가 처리)\n  return await analyzeInput({\n    project_id: projectId || null,\n    input_type: inputType,\n    content,\n    file_path: filePath || null\n  });\n};\n\nmodule.exports = { analyzeContent };",
+      "severity": "Medium",
+      "file_path": "aiClient.js",
+      "start_line": 3,
+      "end_line": 9,
+      "confidence": 0.75,
+      "exploit_example": "비파괴적 재현: 매우 큰(예: 10MB) content를 전달하거나 input_type에 숫자/객체를 넣어 호출해, 예외 발생 또는 과도한 처리시간을 관찰합니다(서비스 로그/메트릭 확인).",
+      "display_meta": {
+        "severity_color": "#FF851B",
+        "highlight_lines": [
+          3,
+          9
+        ],
+        "fix_color": "#1E90FF"
+      }
+    }
+  ],
+  "summary": {
+    "totalIssues": 2,
+    "highSeverity": 1,
+    "recommendation": "High 등급 취약점을 우선적으로 수정하세요."
+  },
+  "generatedAt": "2025-11-28T13:39:47.838Z"
+}

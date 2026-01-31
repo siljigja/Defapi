@@ -1,0 +1,33 @@
+{
+  "id": "rpt_ddb986f6-0ce5-4e87-98cd-4291b65bcae3",
+  "scanId": "scan_ec29d8cb-cc83-44ba-a2a0-546914f8de30",
+  "projectId": "prj_50826cae-c9b3-4753-81e2-60742204c749",
+  "userId": "usr_c4df36fc-24d6-4f79-9763-15ee58a45566",
+  "issues": [
+    {
+      "id": "I-CMD-001",
+      "name": "Command Injection via user-controlled input in child_process.exec",
+      "description": "req.query.video가 shell 명령의 일부로 직접 연결되어 ffmpeg 명령이 실행된다(CWE-77). 공격자가 임의의 쉘 명령을 주입할 수 있어 시스템 명령 실행 위험이 있다. 해당 취약점은 비파괴적 재현으로도 서비스 가용성에 악영향을 줄 수 있다. shell 의존 코드 제거가 필요하다.",
+      "fix_code": "// Safe patch: avoid shell by using spawn/execFile and validate input\nimport { spawn } from 'child_process';\nimport path from 'path';\nimport fs from 'fs';\napp.get('/thumb', (req, res) => {\n  const videoParam = req.query.video;\n  if (typeof videoParam !== 'string' || videoParam.trim() === '') {\n    return res.status(400).send('invalid video');\n  }\n  const safeDir = path.resolve(__dirname, 'videos');\n  const videoPath = path.resolve(safeDir, path.basename(videoParam));\n  if (!fs.existsSync(videoPath)) {\n    return res.status(404).send('not found');\n  }\n  const ffmpegArgs = ['-i', videoPath, '-ss', '00:00:01', '-vframes', '1', 'out.png'];\n  const child = spawn('ffmpeg', ffmpegArgs);\n  child.on('error', () => res.status(500).send('error'));\n  child.on('close', () => res.send('done'));\n});",
+      "severity": "Critical",
+      "file_path": "critical1_cmd_injection.ts",
+      "start_line": 5,
+      "end_line": 12,
+      "confidence": 0.85,
+      "display_meta": {
+        "severity_color": "#FF0000",
+        "highlight_lines": [
+          6,
+          7
+        ],
+        "fix_color": "#1E90FF"
+      }
+    }
+  ],
+  "summary": {
+    "totalIssues": 1,
+    "highSeverity": 1,
+    "recommendation": "High 등급 취약점을 우선적으로 수정하세요."
+  },
+  "generatedAt": "2025-12-04T05:24:46.407Z"
+}

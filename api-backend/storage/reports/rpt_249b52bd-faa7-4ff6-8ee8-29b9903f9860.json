@@ -1,0 +1,54 @@
+{
+  "id": "rpt_249b52bd-faa7-4ff6-8ee8-29b9903f9860",
+  "scanId": "scan_87f2d4f8-4cd8-46e7-b100-1c7c32f1b342",
+  "projectId": "prj_cf61e847-ff86-4c79-97c0-482ca4bb690f",
+  "userId": "usr_5b401f79-3178-4823-b709-46f1127316df",
+  "issues": [
+    {
+      "id": "ISSUE-001-missing-await",
+      "name": "비동기 호출에 대한 await/오류 처리 누락 (Unhandled Promise / race condition)",
+      "description": "관련 코드:\nconst analyzeContent = async ({ projectId, inputType, content, filePath }) =>\n  analyzeInput({\n    project_id: projectId || null,\n    input_type: inputType,\n    content,\n    file_path: filePath || null\n  });\n위 코드에서 analyzeInput 호출을 await 하지 않고 try/catch도 없어, analyzeInput이 Promise를 반환하거나 예외를 던질 때 호출자는 완료/오류 상태를 알 수 없습니다. 이로 인해 unhandled promise rejection, 로그/에러 누락, 호출자 측 race condition 또는 예기치 않은 동작이 발생할 수 있습니다.",
+      "fix_code": "// 전제: analyzerService.analyzeInput는 Promise를 반환합니다.\nconst { analyzeInput } = require('./analyzerService');\n\nconst analyzeContent = async ({ projectId, inputType, content, filePath }) => {\n  try {\n    // 호출을 await하여 호출자에게 완료/오류를 명확히 전달\n    return await analyzeInput({\n      project_id: projectId || null,\n      input_type: inputType,\n      content,\n      file_path: filePath || null\n    });\n  } catch (err) {\n    // 최소한의 로깅 및 재던지기: 상위 레이어가 처리하도록 함\n    console.error('analyzeInput failed', err);\n    throw err;\n  }\n};\n\nmodule.exports = { analyzeContent };",
+      "severity": "High",
+      "file_path": "aiClient.js",
+      "start_line": 3,
+      "end_line": 9,
+      "confidence": 0.9,
+      "exploit_example": "// 비파괴적 재현 예시: 오류가 무시되는 동작 시나리오\n// (원본 코드에서는 analyzeInput 내부에서 reject가 발생해도 호출자는 이를 감지하지 못함)\nconst ai = require('./aiClient');\n// 오류를 반환하는 내부 구현이 있을 경우 호출자는 즉시 반환되어 에러를 놓칠 수 있음\nai.analyzeContent({ projectId: 'p', inputType: 'text', content: 'x' });\n// 수정안 적용 후에는 아래처럼 catch로 오류 확인 가능\nai.analyzeContent({ projectId: 'p', inputType: 'text', content: 'x' }).catch(console.error);",
+      "display_meta": {
+        "severity_color": "#FF4D4F",
+        "highlight_lines": [
+          3,
+          9
+        ],
+        "fix_color": "#1890FF"
+      }
+    },
+    {
+      "id": "ISSUE-002-no-input-validation",
+      "name": "입력값 검증 및 크기 제한 누락 (DoS / Injection 위험)",
+      "description": "관련 코드 스니펫:\nanalyzeInput({\n  project_id: projectId || null,\n  input_type: inputType,\n  content,\n  file_path: filePath || null\n});\n파일은 모든 외부 입력(req.body 등)을 신뢰하지 않으며 content가 무제한 크기/타입으로 전달될 경우 메모리/처리량 소모로 서비스 거부(DoS) 또는 downstream 처리 취약점으로 이어질 수 있습니다. 또한 input_type과 filePath 등의 타입·형식 검증 부재는 예기치 않은 동작을 초래합니다.",
+      "fix_code": "// 간단한 입력 검증 및 크기 제한 적용 예시\nconst MAX_CONTENT_BYTES = 1_000_000; // 1MB, 필요시 조정\n\nfunction validateInput({ projectId, inputType, content, filePath }) {\n  if (projectId != null && typeof projectId !== 'string') throw new TypeError('projectId must be string or null');\n  if (typeof inputType !== 'string' || inputType.length === 0) throw new TypeError('inputType must be a non-empty string');\n  if (content == null) throw new TypeError('content is required');\n  if (typeof content === 'string' && Buffer.byteLength(content, 'utf8') > MAX_CONTENT_BYTES) throw new Error('content exceeds maximum allowed size');\n  if (filePath != null && typeof filePath !== 'string') throw new TypeError('filePath must be string or null');\n}\n\n// 사용 예: analyzeContent 내부에서 호출\nconst { analyzeInput } = require('./analyzerService');\n\nconst analyzeContent = async (params) => {\n  validateInput(params);\n  return await analyzeInput({\n    project_id: params.projectId || null,\n    input_type: params.inputType,\n    content: params.content,\n    file_path: params.filePath || null\n  });\n};\n\nmodule.exports = { analyzeContent };",
+      "severity": "High",
+      "file_path": "aiClient.js",
+      "start_line": 3,
+      "end_line": 9,
+      "confidence": 0.85,
+      "exploit_example": "// 비파괴적 탐지 예시: 대용량 페이로드 전송으로 메모리 사용량 관찰\n// (테스트 환경에서만 실행)\nconst large = 'A'.repeat(5_000_000);\nrequire('./aiClient').analyzeContent({ projectId: 'p', inputType: 'text', content: large }).catch(err => console.log('handled:', err.message));",
+      "display_meta": {
+        "severity_color": "#FF4D4F",
+        "highlight_lines": [
+          3,
+          9
+        ],
+        "fix_color": "#1890FF"
+      }
+    }
+  ],
+  "summary": {
+    "totalIssues": 2,
+    "highSeverity": 2,
+    "recommendation": "High 등급 취약점을 우선적으로 수정하세요."
+  },
+  "generatedAt": "2025-11-28T14:33:04.454Z"
+}

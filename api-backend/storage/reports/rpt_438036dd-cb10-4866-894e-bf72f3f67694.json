@@ -1,0 +1,34 @@
+{
+  "id": "rpt_438036dd-cb10-4866-894e-bf72f3f67694",
+  "scanId": "scan_d16f4935-05fa-4110-a68d-f97aada64170",
+  "projectId": "prj_cf61e847-ff86-4c79-97c0-482ca4bb690f",
+  "userId": "usr_5b401f79-3178-4823-b709-46f1127316df",
+  "issues": [
+    {
+      "id": "1",
+      "name": "Potential Information Disclosure",
+      "description": "사용자 입력을 그대로 전달하는 구조로 인해, 악의적인 사용자가 프로젝트 ID나 파일 경로에 대한 정보를 조작할 수 있습니다. 예를 들어, 'projectId'가 null일 경우, API 호출 시 null 값이 전달되어 정보 노출이 발생할 수 있습니다.\n\n```javascript\nanalyzeInput({\n  project_id: projectId || null,\n  input_type: inputType,\n  content,\n  file_path: filePath || null\n});\n```",
+      "fix_code": "const analyzeContent = async ({ projectId, inputType, content, filePath }) =>\n  analyzeInput({\n    project_id: projectId ? sanitizeInput(projectId) : null,\n    input_type: inputType,\n    content,\n    file_path: filePath ? sanitizeInput(filePath) : null\n  });\n\nfunction sanitizeInput(input) {\n  // 입력값 검증 및 정제 로직\n  return input.replace(/[^a-zA-Z0-9-_]/g, ''); // 예시: 알파벳, 숫자, -, _만 허용\n}",
+      "severity": "High",
+      "file_path": "aiClient.js",
+      "start_line": 5,
+      "end_line": 8,
+      "confidence": 0.7,
+      "exploit_example": "사용자가 'projectId'에 악의적인 값을 입력하여 API 호출 시 정보 노출을 유도할 수 있습니다.",
+      "display_meta": {
+        "severity_color": "#FF5733",
+        "highlight_lines": [
+          5,
+          8
+        ],
+        "fix_color": "#007BFF"
+      }
+    }
+  ],
+  "summary": {
+    "totalIssues": 1,
+    "highSeverity": 1,
+    "recommendation": "High 등급 취약점을 우선적으로 수정하세요."
+  },
+  "generatedAt": "2025-11-28T13:58:04.170Z"
+}

@@ -1,0 +1,34 @@
+{
+  "id": "rpt_8d17de1b-7fe6-4221-b074-b898cebd59af",
+  "scanId": "scan_14275827-b690-45a6-91e7-12586d47ff20",
+  "projectId": "prj_50826cae-c9b3-4753-81e2-60742204c749",
+  "userId": "usr_c4df36fc-24d6-4f79-9763-15ee58a45566",
+  "issues": [
+    {
+      "id": "ISSUE_1",
+      "name": "SSRF 취약점 (Server-Side Request Forgery)",
+      "description": "사용자 입력(req.query.url)을 통해 외부 자원을 요청하도록 구현되어 있어 SSRF 취약점이 존재합니다. 공격자가 내부 서비스에 접근하거나 차단된 네트워크로의 요청을 수행할 수 있습니다. 위험도는 내부망 노출 및 데이터 유출 가능성을 고려해 최상위로 평가합니다. 예를 들어 /fetch?url=http://169.254.169.254/latest/meta-data/ 와 같이 민감 자원에 대한 호출을 시도할 수 있습니다.",
+      "fix_code": "// SSRF 방지: 화이트리스트 도메인만 허용하고 프로토콜 검증 추가\n// 전제: ALLOWED_HOSTS 배열에만 접근을 허용합니다.\nconst ALLOWED_HOSTS = ['trusted.example.com', 'api.myservice.local'];\n\nconst { URL } = require('url');\n\napp.get('/fetch', (req, res) => {\n  const urlStr = req.query.url;\n  if (!urlStr) return res.status(400).send('missing url');\n  let urlObj;\n  try {\n    urlObj = new URL(urlStr);\n  } catch (e) {\n    return res.status(400).send('invalid url');\n  }\n  // 프로토콜 검증\n  if (urlObj.protocol !== 'http:' && urlObj.protocol !== 'https:') {\n    return res.status(400).send('unsupported protocol');\n  }\n  // 도메인 화이트리스트 검증\n  if (!ALLOWED_HOSTS.includes(urlObj.hostname)) {\n    return res.status(403).send('host not allowed');\n  }\n\n  const transport = urlObj.protocol === 'https:' ? require('https') : require('http');\n  const upstreamReq = transport.get(urlStr, upstream => {\n    upstream.pipe(res);\n  }).on('error', () => res.status(500).send('fail'));\n  // 간단한 타임아웃 처리 (비파괴적)\n  upstreamReq.setTimeout(5000, () => {\n    upstreamReq.abort();\n  });\n}\n",
+      "severity": "Critical",
+      "file_path": "critical3_ssrf.js",
+      "start_line": 1,
+      "end_line": 60,
+      "confidence": 0.92,
+      "exploit_example": "해당 서버가 내부 네트워크의 내부 주소를 수동으로 입력받아 외부로 연결하는 것을 차단 없이 허용하는 경우",
+      "display_meta": {
+        "severity_color": "#ff0000",
+        "highlight_lines": [
+          2,
+          40
+        ],
+        "fix_color": "#4a90e2"
+      }
+    }
+  ],
+  "summary": {
+    "totalIssues": 1,
+    "highSeverity": 1,
+    "recommendation": "High 등급 취약점을 우선적으로 수정하세요."
+  },
+  "generatedAt": "2025-12-04T03:18:01.176Z"
+}

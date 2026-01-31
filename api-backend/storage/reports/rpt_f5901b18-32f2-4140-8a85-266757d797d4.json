@@ -1,0 +1,33 @@
+{
+  "id": "rpt_f5901b18-32f2-4140-8a85-266757d797d4",
+  "scanId": "scan_26ea6dd8-79f3-4db7-9d58-6746d6980199",
+  "projectId": "prj_cf61e847-ff86-4c79-97c0-482ca4bb690f",
+  "userId": "usr_5b401f79-3178-4823-b709-46f1127316df",
+  "issues": [
+    {
+      "id": "ISSUE-1",
+      "name": "SSRF 취약점: 사용자 입력 URL을 직접 서버가 요청",
+      "description": "SSRF 취약점: /fetch 엔드포인트가 req.query.url로 전달된 URL을 http.get으로 직접 호출한다. 이를 통해 공격자가 외부 또는 내부 자원에 접근 시도 가능하다. URL 스키마/도메인 검증이 없고, 에러 핸들링도 제한적이다. 원격 서버가 내부 네트워크에 접근하는 형태의 공격에 악용될 수 있다. 재현은 읽기전용처럼 보이더라도 내부 네트워크 조회 등을 나타낼 수 있다. 취약점을 제거하려면 허용된 호스트만 호출하도록 화이트리스트를 적용하고, 프로토콜/모듈 선택을 검증해야 한다.",
+      "fix_code": "// Minimal SSRF mitigation: allowlist host + correct protocol module\\nconst allowedHosts = ['example.com','api.example.com']; // adjust as needed\\nlet urlObj;\\ntry {\\n  urlObj = new URL(req.query.url);\\n  if (!['http:','https:'].includes(urlObj.protocol)) {\\n    return res.status(400).send('Unsupported URL protocol');\\n  }\\n  if (!allowedHosts.includes(urlObj.hostname)) {\\n    return res.status(400).send('Forbidden host');\\n  }\\n} catch (e) {\\n  return res.status(400).send('Invalid url');\\n}\\nconst httpModule = urlObj.protocol === 'https:' ? require('https') : require('http');\\nhttpModule.get(req.query.url, upstream => {\\n  upstream.pipe(res);\\n}).on('error', () => res.status(500).send('fail'));",
+      "severity": "High",
+      "file_path": "critical3_ssrf.js",
+      "start_line": 6,
+      "end_line": 7,
+      "confidence": 0.85,
+      "display_meta": {
+        "severity_color": "#ff0000",
+        "highlight_lines": [
+          6,
+          7
+        ],
+        "fix_color": "#4f86f7"
+      }
+    }
+  ],
+  "summary": {
+    "totalIssues": 1,
+    "highSeverity": 1,
+    "recommendation": "High 등급 취약점을 우선적으로 수정하세요."
+  },
+  "generatedAt": "2025-12-05T02:42:22.255Z"
+}

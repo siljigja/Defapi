@@ -1,0 +1,33 @@
+{
+  "id": "rpt_3ebe7968-a691-4e0f-aa7e-09534c67cead",
+  "scanId": "scan_cc92ff6a-38dc-4d08-a005-7279ca67600a",
+  "projectId": "prj_50826cae-c9b3-4753-81e2-60742204c749",
+  "userId": "usr_c4df36fc-24d6-4f79-9763-15ee58a45566",
+  "issues": [
+    {
+      "id": "ISSUE-1",
+      "name": "Command Injection via os.system with user-controlled input",
+      "description": "입력값(sys.argv[1])이 os.system에 직접 전달되어 명령 주입이 가능하다.\n해당 코드는 쉘 해석을 수행하므로 사용자가 의도치 않게 시스템 명령을 실행할 수 있다.\nRCE 위험이 존재하며 비의도적 피해가 발생할 수 있다.\n외부 도구 호출 시 쉘을 거치지 않는 방식이 필수적이다.\n권장 수정은 subprocess.run을 사용하고 인자 배열을 전달하는 것이다.\n예: subprocess.run([\"convert\", sys.argv[1], \"/tmp/out.png\"], check=True)\n추가로 입력값의 유효성 검사나 화이트리스트 적용을 고려하라.\n참고: 외부 의존성은 신뢰된 경로에서만 허용하고, 필요 시 보호된 환경에서 실행하라.",
+      "fix_code": "# 변경점: os.system 대신 subprocess.run을 사용하고 shell을 비활성화하여 명령 주입 위험 제거\nimport sys, subprocess\n\nif len(sys.argv) < 2:\n    raise SystemExit(1)\n\nsubprocess.run([\"convert\", sys.argv[1], \"/tmp/out.png\"], check=True)\n",
+      "severity": "Critical",
+      "file_path": "critical1_cmd_injection.py",
+      "start_line": 1,
+      "end_line": 4,
+      "confidence": 0.92,
+      "display_meta": {
+        "severity_color": "#ff0000",
+        "highlight_lines": [
+          1,
+          4
+        ],
+        "fix_color": "#1e90ff"
+      }
+    }
+  ],
+  "summary": {
+    "totalIssues": 1,
+    "highSeverity": 1,
+    "recommendation": "High 등급 취약점을 우선적으로 수정하세요."
+  },
+  "generatedAt": "2025-12-04T02:37:37.521Z"
+}

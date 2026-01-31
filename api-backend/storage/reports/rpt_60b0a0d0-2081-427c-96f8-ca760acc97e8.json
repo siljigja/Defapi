@@ -1,0 +1,54 @@
+{
+  "id": "rpt_60b0a0d0-2081-427c-96f8-ca760acc97e8",
+  "scanId": "scan_a45460af-9509-4636-b211-c77c20b8ad64",
+  "projectId": "prj_cf61e847-ff86-4c79-97c0-482ca4bb690f",
+  "userId": "usr_5b401f79-3178-4823-b709-46f1127316df",
+  "issues": [
+    {
+      "id": "ISSUE_001_missing_await_return",
+      "name": "비동기 호출을 await/return 하지 않음 (Unhandled promise / logic bug)",
+      "description": "코드 스니펫:\nconst analyzeContent = async ({ projectId, inputType, content, filePath }) =>\n  analyzeInput({\n    project_id: projectId || null,\n    input_type: inputType,\n    content,\n    file_path: filePath || null\n  });\n문제: async 함수가 내부의 Promise(analyzeInput)를 await하거나 반환(return)하지 않아 호출자는 즉시 undefined를 받고 analyzeInput의 실패가 상위로 전파되지 않을 수 있음. 이로 인해 unhandled rejection, 타이밍/논리 오류, 리소스 누수(백그라운드 작업이 실패해도 알 수 없음) 등이 발생할 수 있음.",
+      "fix_code": "// 전제: analyzerService.analyzeInput은 Promise를 반환한다고 가정\nconst { analyzeInput } = require('./analyzerService');\n\nconst analyzeContent = async ({ projectId, inputType, content, filePath }) => {\n  // 결과를 호출자에게 반환하고 예외는 호출자에게 전파하거나 여기서 처리\n  try {\n    return await analyzeInput({\n      project_id: projectId || null,\n      input_type: inputType,\n      content,\n      file_path: filePath || null\n    });\n  } catch (err) {\n    // 필요 시 로깅/메트릭 처리 후 예외 재던지기\n    // console.error('analyzeInput failed', err);\n    throw err;\n  }\n};\n\nmodule.exports = { analyzeContent };",
+      "severity": "Medium",
+      "file_path": "aiClient.js",
+      "start_line": 3,
+      "end_line": 9,
+      "confidence": 0.9,
+      "exploit_example": "읽기 전용 예: analyzeContent({ projectId:'p', inputType:'txt', content:'sample', filePath:'/a' }); // 기존 코드: undefined 반환, analyzeInput 내부 에러는 상위로 전달되지 않을 수 있음",
+      "display_meta": {
+        "severity_color": "#FFCC00",
+        "highlight_lines": [
+          3,
+          9
+        ],
+        "fix_color": "#1E90FF"
+      }
+    },
+    {
+      "id": "ISSUE_002_missing_input_validation",
+      "name": "외부 입력에 대한 검증/정제 없음 — 잠재적 주입/DoS/리소스 남용",
+      "description": "코드 스니펫:\n  analyzeInput({\n    project_id: projectId || null,\n    input_type: inputType,\n    content,\n    file_path: filePath || null\n  });\n문제: projectId, inputType, content, filePath 등 모든 외부 입력을 그대로 전달하고 있음(지침: 외부 입력은 완전히 사용자 제어). downstream(analyzerService)가 입력을 그대로 처리하면 명령/템플릿/쿼리 주입, 매우 큰 페이로드로 인한 DoS, 형식오류 등 보안·안정성 문제가 발생할 수 있음.",
+      "fix_code": "// 간단한 입력 검증/정제 예시(라이브러리 사용 권장: joi/celebrate/express-validator 등)\nconst MAX_CONTENT_BYTES = 1_000_000; // 예: 1MB 제한\n\nconst validateAndSanitize = ({ projectId, inputType, content, filePath }) => {\n  if (typeof inputType !== 'string' || !/^[a-zA-Z0-9_-]{1,32}$/.test(inputType)) {\n    throw new TypeError('Invalid inputType');\n  }\n  if (projectId != null && typeof projectId !== 'string') {\n    throw new TypeError('Invalid projectId');\n  }\n  if (typeof content !== 'string') {\n    throw new TypeError('Content must be a string');\n  }\n  if (Buffer.byteLength(content, 'utf8') > MAX_CONTENT_BYTES) {\n    throw new RangeError('Content too large');\n  }\n  if (filePath != null && typeof filePath !== 'string') {\n    throw new TypeError('Invalid filePath');\n  }\n  // 추가 정제: 필요 시 문자열 자르기, 허용되지 않은 문자 제거 등\n  return { projectId, inputType, content, filePath };\n};\n\nconst analyzeContent = async (raw) => {\n  const { projectId, inputType, content, filePath } = validateAndSanitize(raw);\n  return await analyzeInput({\n    project_id: projectId || null,\n    input_type: inputType,\n    content,\n    file_path: filePath || null\n  });\n};\n\nmodule.exports = { analyzeContent };",
+      "severity": "High",
+      "file_path": "aiClient.js",
+      "start_line": 3,
+      "end_line": 9,
+      "confidence": 0.75,
+      "exploit_example": "비파괴적 예: 매우 큰 content를 전달하여 서비스 성능 저하를 관찰할 수 있음: analyzeContent({projectId:'1',inputType:'text',content:'A'.repeat(2000000)});",
+      "display_meta": {
+        "severity_color": "#FF9900",
+        "highlight_lines": [
+          3,
+          9
+        ],
+        "fix_color": "#1E90FF"
+      }
+    }
+  ],
+  "summary": {
+    "totalIssues": 2,
+    "highSeverity": 1,
+    "recommendation": "High 등급 취약점을 우선적으로 수정하세요."
+  },
+  "generatedAt": "2025-11-28T13:52:59.164Z"
+}

@@ -1,0 +1,33 @@
+{
+  "id": "rpt_2762bd19-f8c4-4327-9d26-a8a5e49cd466",
+  "scanId": "scan_61f13bb3-4540-479b-a623-87bc5bb484e5",
+  "projectId": "prj_9f8c59f4-cabb-49c4-90a4-66e964fdd1a6",
+  "userId": "usr_3ad07c53-3785-4b7b-8809-f38cf110dbed",
+  "issues": [
+    {
+      "id": "ssrf-001",
+      "name": "Server-Side Request Forgery (SSRF) via user-controlled URL",
+      "description": "입력으로 전달된 URL을 urllib.request.urlopen으로 직접 요청합니다. 이를 통해 공격자가 서버가 임의의 외부/내부 자원에 접근하도록 유도할 수 있습니다. 검증 없는 URL 사용은 내부 네트워크 스캔/자원 접근으로 이어질 수 있으며, 파일:/ 또는 gopher 등 비HTTP 스킴도 처리될 수 있습니다. 필요한 경우 allowlist 적용, 스킴/호스트 검증, 프록시 제한 등을 통해 차단해야 합니다.\n\n예시 흐름: sys.argv[1]로 받은 값을 그대로 urlopen에 전달 -> 외부 네트워크 요청 수행.",
+      "fix_code": "# 최소 수정: 허용된 호스트로 제한하는 간단한 체크를 추가합니다.\nimport sys, urllib.request, urllib.parse\n\nALLOWED_HOSTS = {\"example.com\", \"api.example.com\"}  # 서비스에서 허용하는 도메인 목록\nALLOWED_SCHEMES = {\"http\", \"https\"}\n\ndef is_allowed(url: str) -> bool:\n    try:\n        p = urllib.parse.urlparse(url)\n    except Exception:\n        return False\n    if p.scheme not in ALLOWED_SCHEMES:\n        return False\n    if not p.hostname or p.hostname not in ALLOWED_HOSTS:\n        return False\n    return True\n\nif len(sys.argv) < 2:\n    raise SystemExit\nurl = sys.argv[1]\nif not is_allowed(url):\n    raise SystemExit(\"URL not allowed\")\nresp = urllib.request.urlopen(url)\nprint(resp.read())",
+      "severity": "High",
+      "file_path": "critical3_ssrf.py",
+      "start_line": 4,
+      "end_line": 5,
+      "confidence": 0.92,
+      "display_meta": {
+        "severity_color": "#ff3333",
+        "highlight_lines": [
+          4,
+          5
+        ],
+        "fix_color": "#1e90ff"
+      }
+    }
+  ],
+  "summary": {
+    "totalIssues": 1,
+    "highSeverity": 1,
+    "recommendation": "High 등급 취약점을 우선적으로 수정하세요."
+  },
+  "generatedAt": "2025-12-03T06:34:20.077Z"
+}

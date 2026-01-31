@@ -1,0 +1,34 @@
+{
+  "id": "rpt_9937fe2b-338d-4744-bc7e-a3e553215603",
+  "scanId": "scan_7899d715-a3ef-46d5-b132-5e024526e7e1",
+  "projectId": "prj_50826cae-c9b3-4753-81e2-60742204c749",
+  "userId": "usr_c4df36fc-24d6-4f79-9763-15ee58a45566",
+  "issues": [
+    {
+      "id": "ISSUE_001",
+      "name": "버퍼 오버플로우: strcpy 사용",
+      "description": "버퍼 크기가 8인 buf에 argv[1]를 strcpy로 무조건 복사하므로 입력 길이가 8자를 넘으면 스택 버퍼 오버플로우가 발생한다. 이로 인해 프로그램 충돌이나 메모리 손상으로 이어질 수 있다. 취약점은 사용자가 제어하는 입력을 검증 없이 복사하는 점이다. 안전한 대안은 버퍼 크기 제한 복사 함수(strncpy, snprintf 등)를 사용하거나 입력 길이를 검사하는 것.",
+      "fix_code": "// 수정: 버퍼 크기 제한 적용\nstd::snprintf(buf, sizeof(buf), \"%s\", argv[1]);",
+      "severity": "High",
+      "file_path": "critical3_strcpy_overflow.cpp",
+      "start_line": 7,
+      "end_line": 7,
+      "confidence": 0.85,
+      "exploit_example": "비파괴적 테스트: 긴 입력 문자열을 주입해도 안전한 동작 여부를 확인하는 수준의 테스트를 수행",
+      "display_meta": {
+        "severity_color": "#ff0000",
+        "highlight_lines": [
+          7,
+          7
+        ],
+        "fix_color": "#1e90ff"
+      }
+    }
+  ],
+  "summary": {
+    "totalIssues": 1,
+    "highSeverity": 1,
+    "recommendation": "High 등급 취약점을 우선적으로 수정하세요."
+  },
+  "generatedAt": "2025-12-04T04:13:18.758Z"
+}

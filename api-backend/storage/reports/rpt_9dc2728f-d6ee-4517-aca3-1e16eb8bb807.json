@@ -1,0 +1,34 @@
+{
+  "id": "rpt_9dc2728f-d6ee-4517-aca3-1e16eb8bb807",
+  "scanId": "scan_abadcdc5-fc98-4839-9333-75fe1db14ed1",
+  "projectId": "prj_cf61e847-ff86-4c79-97c0-482ca4bb690f",
+  "userId": "usr_5b401f79-3178-4823-b709-46f1127316df",
+  "issues": [
+    {
+      "id": "VULN_SQLI_001",
+      "name": "PHP에서의 SQL Injection 가능 코드",
+      "description": "PHP 코드에서 사용자 입력을 SQL 문자열에 직접 삽입하여 SQL Injection 취약점이 존재합니다. $user와 $pass를 바인딩 없이 쿼리 문자열에 포함시키므로, 악의적 입력으로 쿼리 구조를 변경할 수 있습니다. 쿼리 예: SELECT * FROM users WHERE name='$user' AND pass='$pass'. 이로 인해 인증 우회 및 데이터 노출 위험이 있습니다. 입력값에 따라 조회 결과가 달라지거나 의도치 않은 데이터에 접근될 수 있습니다.",
+      "fix_code": "<?php\n$user = $_POST['user'] ?? '';\n$pass = $_POST['pass'] ?? '';\n// Use prepared statements to prevent SQL Injection\n$dsn = 'mysql:host=localhost;dbname=yourdb;charset=utf8';\ntry {\n  $pdo = new PDO($dsn, 'dbuser', 'dbpass', [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);\n  $stmt = $pdo->prepare('SELECT * FROM users WHERE name = :name AND pass = :pass');\n  $stmt->execute([':name' => $user, ':pass' => $pass]);\n  $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);\n  echo json_encode($rows);\n} catch (PDOException $e) {\n  http_response_code(500);\n  echo 'Database error';\n}\n",
+      "severity": "Critical",
+      "file_path": "high1_sql_injection.php",
+      "start_line": 1,
+      "end_line": 5,
+      "confidence": 0.78,
+      "exploit_example": "' OR '1'='1' --",
+      "display_meta": {
+        "severity_color": "#FF0000",
+        "highlight_lines": [
+          4,
+          4
+        ],
+        "fix_color": "#1E90FF"
+      }
+    }
+  ],
+  "summary": {
+    "totalIssues": 1,
+    "highSeverity": 1,
+    "recommendation": "High 등급 취약점을 우선적으로 수정하세요."
+  },
+  "generatedAt": "2025-12-05T01:33:31.727Z"
+}

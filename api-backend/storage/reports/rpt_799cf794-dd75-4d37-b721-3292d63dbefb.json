@@ -1,0 +1,54 @@
+{
+  "id": "rpt_799cf794-dd75-4d37-b721-3292d63dbefb",
+  "scanId": "scan_77bbbe85-7e9c-42bd-965f-113a1c95da1e",
+  "projectId": "prj_e2702f83-0f14-4974-afe3-5c8993258b6b",
+  "userId": "usr_af89c19c-e6cb-4a89-bac0-a78b8287a85d",
+  "issues": [
+    {
+      "id": "ISSUE-001",
+      "name": "Command injection via system()",
+      "description": "관련 코드 스니펫:\n    strcpy(cmd, argv[1]); // unchecked copy\n    std::system(cmd);    // command injection\n위 코드는 사용자 제어 입력(argv[1])을 그대로 셸에 전달하여 임의 명령 실행(RCE)이 발생할 수 있습니다. 공격자는 'ls -la', 'cat /etc/passwd' 등 셸 메타문자를 포함한 입력을 전달해 시스템 명령을 실행할 수 있습니다. system()은 입력을 셸로 전달하므로 인젝션 위험이 매우 높습니다. 이 코드는 인증·권한 검증, 화이트리스트, 혹은 exec 계열의 셸 비해석 실행으로 대체해야 합니다.",
+      "fix_code": "// 전제: 이 수정은 임의의 셸 해석을 제거하고 고정 바이너리(예: /bin/echo)에 인자를 전달합니다.\n// 필요한 헤더: <cstdio>, <cstring>, <unistd.h>\n#include <cstdio>\n#include <cstring>\n#include <unistd.h>\n\nint main(int argc, char** argv) {\n    if (argc <= 1) return 0;\n    char cmd[64];\n    // 안전한 복사: 크기 검사 및 널 종료\n    snprintf(cmd, sizeof(cmd), \"%s\", argv[1]);\n\n    // 셸을 사용하지 않고 고정 프로그램에 인자로 전달함으로써 명령 삽입을 방지\n    // 여기서는 예시로 /bin/echo를 사용. 실제 의도대로 동작시켜야 한다면 화이트리스트 사용 권장.\n    execl(\"/bin/echo\", \"echo\", cmd, (char*)NULL);\n    perror(\"execl failed\");\n    return 1;\n}\n",
+      "severity": "Critical",
+      "file_path": "cmdinj_17.cpp",
+      "start_line": 9,
+      "end_line": 9,
+      "confidence": 0.95,
+      "exploit_example": "비파괴적 재현 예: ./cmdinj_17 \"ls -la\" — vulnerable 버전은 프로그램 실행 시 현재 디렉토리 목록을 셸에서 실행하여 출력합니다.",
+      "display_meta": {
+        "severity_color": "#ff0000",
+        "highlight_lines": [
+          8,
+          9
+        ],
+        "fix_color": "#1E90FF"
+      }
+    },
+    {
+      "id": "ISSUE-002",
+      "name": "Stack buffer overflow via strcpy()",
+      "description": "관련 코드 스니펫:\n    char cmd[64];\n    if (argc > 1) {\n        strcpy(cmd, argv[1]); // unchecked copy\nstrlen/크기 검사 없이 strcpy로 argv[1]을 고정 크기 스택 버퍼(cmd)에 복사하므로 버퍼 오버플로우(CWE-120)가 발생할 수 있습니다. 이로 인해 스택 손상, 프로그램 충돌, 제어 흐름 변경(잠재적 RCE) 등이 발생할 가능성이 있습니다. 외부 입력은 항상 길이 검증 또는 안전한 복사 함수를 사용해야 합니다.",
+      "fix_code": "// 전제: argv[1]이 NULL이 아님을 가정(실 운영시 추가 검증 권장)\n#include <cstdio>\n#include <cstring>\n\nint main(int argc, char** argv) {\n    if (argc <= 1) return 0;\n    char cmd[64];\n    // 길이 검증: 입력이 버퍼보다 크면 에러 처리\n    if (strlen(argv[1]) >= sizeof(cmd)) {\n        fprintf(stderr, \"input too long\\n\");\n        return 1;\n    }\n    // 안전한 복사\n    snprintf(cmd, sizeof(cmd), \"%s\", argv[1]);\n\n    // 기존 동작을 유지하려면 시스템 호출 대체가 필요(see ISSUE-001)\n    // 예: execl(\"/bin/echo\", \"echo\", cmd, (char*)NULL);\n    return 0;\n}\n",
+      "severity": "High",
+      "file_path": "cmdinj_17.cpp",
+      "start_line": 6,
+      "end_line": 8,
+      "confidence": 0.9,
+      "exploit_example": "비파괴적 재현 예: 길이 검증이 없으면 ./cmdinj_17 \"$(python -c 'print(\\\"A\\\"*200)')\" 처럼 긴 입력으로 프로그램이 충돌(크래시)할 수 있습니다.",
+      "display_meta": {
+        "severity_color": "#ff6600",
+        "highlight_lines": [
+          6,
+          8
+        ],
+        "fix_color": "#1E90FF"
+      }
+    }
+  ],
+  "summary": {
+    "totalIssues": 2,
+    "highSeverity": 2,
+    "recommendation": "High 등급 취약점을 우선적으로 수정하세요."
+  },
+  "generatedAt": "2025-12-01T23:30:48.299Z"
+}

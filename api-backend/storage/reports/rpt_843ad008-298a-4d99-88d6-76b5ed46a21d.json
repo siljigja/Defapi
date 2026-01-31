@@ -1,0 +1,34 @@
+{
+  "id": "rpt_843ad008-298a-4d99-88d6-76b5ed46a21d",
+  "scanId": "scan_644545a8-abe8-4801-ad3f-b9d087751146",
+  "projectId": "prj_cf61e847-ff86-4c79-97c0-482ca4bb690f",
+  "userId": "usr_5b401f79-3178-4823-b709-46f1127316df",
+  "issues": [
+    {
+      "id": "ISSUE_001",
+      "name": "Arbitrary code execution via eval on user input",
+      "description": "Code snippet:\n  get '/calc17' do\n    code = params['code'] || '1+2'\n    eval(code)\n  end\nThe application calls Ruby's eval() on fully user-controlled input (params['code']). This allows an attacker to execute arbitrary Ruby code on the server (remote code execution / RCE), leading to data exposure, command execution, or full server compromise. The vuln arises because no validation, sandboxing, or whitelisting is performed on the expression before eval().",
+      "fix_code": "# Preconditions: only arithmetic expressions with digits, decimal points, operators (+ - * /) and parentheses are allowed.\nrequire 'sinatra'\n\n# Simple safe arithmetic evaluator supporting + - * / and parentheses\ndef safe_eval(expr)\n  # Reject any characters outside digits, whitespace, operators and parentheses\n  raise 'invalid expression' unless expr =~ /\\A[\\d\\s\\+\\-\\*\\/\\.\\(\\)]+\\z/\n\n  tokens = expr.scan(/\\d+\\.\\d+|\\d+|[+\\-\\/*()]/)\n  prec = {'+' => 1, '-' => 1, '*' => 2, '/' => 2}\n  output = []\n  ops = []\n\n  tokens.each do |t|\n    if t =~ /\\A\\d/ # number\n      output << t.to_f\n    elsif t == '('\n      ops << t\n    elsif t == ')'\n      while ops.any? && ops.last != '('\n        op = ops.pop\n        b = output.pop; a = output.pop\n        output << case op\n                  when '+' then a + b\n                  when '-' then a - b\n                  when '*' then a * b\n                  when '/' then a / b\n                  end\n      end\n      ops.pop # remove '('\n    else # operator\n      while ops.any? && ops.last != '(' && prec[ops.last] >= prec[t]\n        op = ops.pop\n        b = output.pop; a = output.pop\n        output << case op\n                  when '+' then a + b\n                  when '-' then a - b\n                  when '*' then a * b\n                  when '/' then a / b\n                  end\n      end\n      ops << t\n    end\n  end\n\n  while ops.any?\n    op = ops.pop\n    b = output.pop; a = output.pop\n    output << case op\n              when '+' then a + b\n              when '-' then a - b\n              when '*' then a * b\n              when '/' then a / b\n              end\n  end\n\n  output.first\nend\n\nget '/calc17' do\n  expr = params['code'] || '1+2'\n  begin\n    result = safe_eval(expr)\n    result.to_s\n  rescue => _e\n    status 400\n    'Invalid expression'\n  end\nend\n\nset :port, 9117\n",
+      "severity": "Critical",
+      "file_path": "calc_17.rb",
+      "start_line": 1,
+      "end_line": 5,
+      "confidence": 0.9,
+      "exploit_example": "Non-destructive example (demonstrates expected use):\ncurl -G 'http://localhost:9117/calc17' --data-urlencode 'code=1+2'\n(returns: 3)\n\nNote: On the vulnerable version, arbitrary Ruby code passed in 'code' would be executed by eval(), enabling RCE.",
+      "display_meta": {
+        "severity_color": "#FF0000",
+        "highlight_lines": [
+          3,
+          3
+        ],
+        "fix_color": "#1E90FF"
+      }
+    }
+  ],
+  "summary": {
+    "totalIssues": 1,
+    "highSeverity": 1,
+    "recommendation": "High 등급 취약점을 우선적으로 수정하세요."
+  },
+  "generatedAt": "2025-11-28T14:43:46.744Z"
+}

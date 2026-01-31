@@ -1,0 +1,33 @@
+{
+  "id": "rpt_20ac7782-b5de-43e5-8ef8-b023c53714d8",
+  "scanId": "scan_ac5e9ecd-6dd0-4114-8717-59856d7a6140",
+  "projectId": "prj_cf61e847-ff86-4c79-97c0-482ca4bb690f",
+  "userId": "usr_5b401f79-3178-4823-b709-46f1127316df",
+  "issues": [
+    {
+      "id": "CWE-287",
+      "name": "JWT Secret 노출 위험",
+      "description": "JWT를 검증할 때 사용하는 비밀 키(config.jwtSecret)가 코드에 하드코딩되어 있습니다. 이는 비밀 키가 유출될 경우 공격자가 JWT를 위조할 수 있는 위험을 초래합니다. 예를 들어, 다음과 같은 코드에서 비밀 키가 노출될 수 있습니다:\n\n```javascript\nconst payload = jwt.verify(token, config.jwtSecret);\n```\n\n비밀 키는 환경 변수나 안전한 비밀 관리 시스템을 통해 관리해야 합니다.",
+      "fix_code": "// 비밀 키를 환경 변수에서 가져오도록 수정\nconst jwtSecret = process.env.JWT_SECRET;\nconst payload = jwt.verify(token, jwtSecret);",
+      "severity": "High",
+      "file_path": "authJwt.js",
+      "start_line": 4,
+      "end_line": 4,
+      "confidence": 0.8,
+      "display_meta": {
+        "severity_color": "#FF5733",
+        "highlight_lines": [
+          4,
+          4
+        ],
+        "fix_color": "#007BFF"
+      }
+    }
+  ],
+  "summary": {
+    "totalIssues": 1,
+    "highSeverity": 1,
+    "recommendation": "High 등급 취약점을 우선적으로 수정하세요."
+  },
+  "generatedAt": "2025-11-28T08:40:09.933Z"
+}

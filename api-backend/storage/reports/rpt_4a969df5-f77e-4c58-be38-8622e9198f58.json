@@ -1,0 +1,32 @@
+{
+  "id": "rpt_4a969df5-f77e-4c58-be38-8622e9198f58",
+  "scanId": "scan_1497f4a0-955b-4b36-9f03-e53d9fe22a99",
+  "projectId": "prj_cf61e847-ff86-4c79-97c0-482ca4bb690f",
+  "userId": "usr_5b401f79-3178-4823-b709-46f1127316df",
+  "issues": [
+    {
+      "id": "ISSUE-1",
+      "name": "버퍼 오버플로우 위험(입력 검증 없음)",
+      "description": "경계 검사 없이 문자열을 복사/입력받고 있습니다.\ngets(name); // unbounded input",
+      "fix_code": "// fgets/strncpy로 길이 제한\nfgets(buf, sizeof(buf), stdin);",
+      "severity": "High",
+      "file_path": "critical3_gets_overflow.c",
+      "start_line": 6,
+      "end_line": 6,
+      "confidence": 0.8,
+      "display_meta": {
+        "severity_color": "#ff8c42",
+        "highlight_lines": [
+          6,
+          6
+        ]
+      }
+    }
+  ],
+  "summary": {
+    "totalIssues": 1,
+    "highSeverity": 1,
+    "recommendation": "High 등급 취약점을 우선적으로 수정하세요."
+  },
+  "generatedAt": "2025-12-05T01:29:55.788Z"
+}

@@ -1,0 +1,54 @@
+{
+  "id": "rpt_4fde8eea-2b70-4c40-8699-8aa9bf32d1bb",
+  "scanId": "scan_950c1fb1-3242-4c01-9d23-c33dee9caae3",
+  "projectId": "prj_cf61e847-ff86-4c79-97c0-482ca4bb690f",
+  "userId": "usr_5b401f79-3178-4823-b709-46f1127316df",
+  "issues": [
+    {
+      "id": "ISSUE-001-missing-await-unhandled-promise",
+      "name": "비동기 호출에서 await 누락 → 예외 누수 및 미처리 Promise",
+      "description": "문제 코드 스니펫:\nconst analyzeContent = async ({ projectId, inputType, content, filePath }) =>\n  analyzeInput({\n    project_id: projectId || null,\n    input_type: inputType,\n    content,\n    file_path: filePath || null\n  });\n위 코드에서 analyzeInput 호출 결과를 await/return 하지 않아 Promise가 소멸되며 발생한 예외가 상위로 전달되지 않습니다. 이로 인해 미처리 Promise 거부(unhandled rejection)로 프로세스 충돌이나 로깅/오류 처리 누락이 발생할 수 있습니다.",
+      "fix_code": "// 전제: analyzerService.analyzeInput는 Promise를 반환함\nconst { analyzeInput } = require('./analyzerService');\n\nconst analyzeContent = async ({ projectId, inputType, content, filePath }) => {\n  try {\n    const result = await analyzeInput({\n      project_id: projectId || null,\n      input_type: inputType,\n      content,\n      file_path: filePath || null\n    });\n    return result; // 호출자에게 결과/오류 전달\n  } catch (err) {\n    // 최소한의 로깅/재던짐 — 호출자에서 처리하도록 유지\n    console.error('analyzeContent error:', err && err.message);\n    throw err;\n  }\n};\n\nmodule.exports = { analyzeContent };",
+      "severity": "High",
+      "file_path": "aiClient.js",
+      "start_line": 1,
+      "end_line": 12,
+      "confidence": 0.9,
+      "exploit_example": "/* 비파괴적 재현 예시: analyzeInput가 내부에서 reject할 때 결과 확인 */\n// 호출부\nanalyzeContent({ projectId: 'p1', inputType: 'code', content: 'x', filePath: null })\n  .then(r => console.log('ok', r))\n  .catch(e => console.error('caught', e.message));\n// 원본(수정 전) 코드면 .catch가 호출되지 않거나 프로세스에 미처리 거부가 남을 수 있음",
+      "display_meta": {
+        "severity_color": "#FF4500",
+        "highlight_lines": [
+          1,
+          12
+        ],
+        "fix_color": "#0A66FF"
+      }
+    },
+    {
+      "id": "ISSUE-002-no-input-validation-user-controlled-data",
+      "name": "외부 입력(모든 필드)에 대한 검증/제한 없음 — 입력 기반 취약점 위험",
+      "description": "문제 코드 스니펫:\nanalyzeInput({\n  project_id: projectId || null,\n  input_type: inputType,\n  content,\n  file_path: filePath || null\n});\n모든 외부 입력(req 기반 가정)이 검증·제한 없이 전달됩니다. 크기·형식 미검증은 서비스 오버로드(대용량 페이로드), 메모리 소모, 또는 내부 분석기(analyzerService)가 예상치 못한 타입을 처리하며 예외·동작 이상을 초래할 수 있습니다.",
+      "fix_code": "// 간단한 입력 검증/제한 추가 예시\nconst { analyzeInput } = require('./analyzerService');\n\nconst VALID_INPUT_TYPES = new Set(['code','openapi','curl_example','other']);\nconst MAX_CONTENT_BYTES = 10000; // 필요에 따라 값 조정\n\nconst analyzeContent = async ({ projectId, inputType, content, filePath }) => {\n  // 타입/존재 검증\n  if (typeof inputType !== 'string' || !VALID_INPUT_TYPES.has(inputType)) {\n    throw new TypeError('invalid inputType');\n  }\n  if (typeof content !== 'string') {\n    throw new TypeError('content must be a string');\n  }\n  // 크기 제한\n  if (Buffer.byteLength(content, 'utf8') > MAX_CONTENT_BYTES) {\n    throw new Error('content too large');\n  }\n  if (filePath != null && typeof filePath !== 'string') {\n    throw new TypeError('filePath must be a string or null');\n  }\n\n  // 전달 및 결과 반환\n  return await analyzeInput({\n    project_id: projectId || null,\n    input_type: inputType,\n    content,\n    file_path: filePath || null\n  });\n};\n\nmodule.exports = { analyzeContent };",
+      "severity": "Medium",
+      "file_path": "aiClient.js",
+      "start_line": 1,
+      "end_line": 12,
+      "confidence": 0.7,
+      "exploit_example": "/* 비파괴적 테스트: 대용량 페이로드 차단 확인 */\nanalyzeContent({ projectId: 'p', inputType: 'code', content: 'A'.repeat(20000), filePath: null })\n  .catch(e => console.log('rejected:', e.message));",
+      "display_meta": {
+        "severity_color": "#FFA500",
+        "highlight_lines": [
+          1,
+          12
+        ],
+        "fix_color": "#0A66FF"
+      }
+    }
+  ],
+  "summary": {
+    "totalIssues": 2,
+    "highSeverity": 1,
+    "recommendation": "High 등급 취약점을 우선적으로 수정하세요."
+  },
+  "generatedAt": "2025-11-28T09:13:17.158Z"
+}

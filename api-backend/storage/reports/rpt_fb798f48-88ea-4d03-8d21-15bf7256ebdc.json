@@ -1,0 +1,47 @@
+{
+  "id": "rpt_fb798f48-88ea-4d03-8d21-15bf7256ebdc",
+  "scanId": "scan_fc67de33-5ff9-4c9b-9d24-afb9c6e3bb72",
+  "projectId": "prj_50826cae-c9b3-4753-81e2-60742204c749",
+  "userId": "usr_c4df36fc-24d6-4f79-9763-15ee58a45566",
+  "issues": [
+    {
+      "id": "ISSUE-1",
+      "name": "SSRF 가능성(사용자 제어 URL 요청)",
+      "description": "사용자 입력이 URL로 전달되어 내부 자원 요청 가능성이 있습니다.\nhttp.get(req.query.url, upstream => { // SSRF",
+      "fix_code": "const url = safeUrl(req.query.url); // 허용 도메인 화이트리스트 검증\nconst client = require('node-fetch');\nconst resUpstream = await client(url, { method: 'GET' });",
+      "severity": "High",
+      "file_path": "critical3_ssrf.js",
+      "start_line": 6,
+      "end_line": 6,
+      "confidence": 0.8,
+      "display_meta": {
+        "severity_color": "#ff8c42",
+        "highlight_lines": [
+          6,
+          6
+        ]
+      }
+    },
+    {
+      "id": "ISSUE-2",
+      "name": "보안 헤더 미적용(Helmet 미사용)",
+      "description": "Express 앱에서 Helmet 미사용으로 보안 헤더(XSS, 클릭재킹 등) 결여 위험이 있습니다.",
+      "fix_code": "import helmet from 'helmet';\nconst app = express();\napp.use(helmet());",
+      "severity": "Medium",
+      "file_path": "critical3_ssrf.js",
+      "start_line": null,
+      "end_line": null,
+      "confidence": 0.65,
+      "display_meta": {
+        "severity_color": "#ffbf3c",
+        "highlight_lines": []
+      }
+    }
+  ],
+  "summary": {
+    "totalIssues": 2,
+    "highSeverity": 1,
+    "recommendation": "High 등급 취약점을 우선적으로 수정하세요."
+  },
+  "generatedAt": "2025-12-04T02:51:43.647Z"
+}

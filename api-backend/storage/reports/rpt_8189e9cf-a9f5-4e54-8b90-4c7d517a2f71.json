@@ -1,0 +1,29 @@
+{
+  "id": "rpt_8189e9cf-a9f5-4e54-8b90-4c7d517a2f71",
+  "scanId": "scan_70d0fb7f-d267-4ff0-b4f6-5bf5e7d97924",
+  "projectId": "prj_cf61e847-ff86-4c79-97c0-482ca4bb690f",
+  "userId": "usr_5b401f79-3178-4823-b709-46f1127316df",
+  "issues": [
+    {
+      "id": "SEC-001",
+      "name": "TLS/SSL 인증서 및 호스트명 검증 비활성화",
+      "description": "코드가 X509TrustManager를 구현해 모든 인증서를 신뢰하도록 설정하고, HostnameVerifier를 항상 true로 반환합니다. 이로 인해 TLS 검증이 우회되어 MITM 공격에 취약합니다. 프로덕션에서의 사용은 위험하며 즉시 제거해야 합니다.",
+      "fix_code": "import javax.net.ssl.*;\nimport java.security.SecureRandom;\nimport java.security.cert.X509Certificate;\n\npublic class Critical3TrustAllSsl {\n    public static void main(String[] args) throws Exception {\n        // 기본 SSL/TLS 검증으로 되돌리기: TrustManager를 커스텀으로 설정하지 않음\n        SSLContext sc = SSLContext.getInstance(\"TLS\");\n        sc.init(null, null, new SecureRandom()); // use default trust managers\n        HttpsURLConnection.setDefaultSSLSocketFactory(sc.getSocketFactory());\n        // HostnameVerifier를 강제로 재정의하지 않음(기본 검증 사용)\n        System.out.println(\"Using default SSL/TLS validation\");\n    }\n}\n",
+      "severity": "Critical",
+      "file_path": "Critical3TrustAllSsl.java",
+      "start_line": null,
+      "end_line": null,
+      "confidence": 0.92,
+      "display_meta": {
+        "severity_color": "#FF0000",
+        "fix_color": "#1E90FF"
+      }
+    }
+  ],
+  "summary": {
+    "totalIssues": 1,
+    "highSeverity": 1,
+    "recommendation": "High 등급 취약점을 우선적으로 수정하세요."
+  },
+  "generatedAt": "2025-12-05T02:04:33.323Z"
+}

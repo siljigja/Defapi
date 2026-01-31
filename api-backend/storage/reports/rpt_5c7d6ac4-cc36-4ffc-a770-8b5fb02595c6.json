@@ -1,0 +1,33 @@
+{
+  "id": "rpt_5c7d6ac4-cc36-4ffc-a770-8b5fb02595c6",
+  "scanId": "scan_d8018281-3245-4ae9-851f-ceb00ab90e6b",
+  "projectId": "prj_50826cae-c9b3-4753-81e2-60742204c749",
+  "userId": "usr_c4df36fc-24d6-4f79-9763-15ee58a45566",
+  "issues": [
+    {
+      "id": "ISSUE-001",
+      "name": "OS Command Injection via unsanitized user input (exec) in /thumb endpoint",
+      "description": "req.query.img를 쉘 명령 문자열에 직접 합쳐 exec로 실행하는 취약점이 존재한다. 사용자가 완전히 제어하는 입력으로 임의 명령 실행(RCE)이 가능하다. 위험 구문:\n  const cmd = 'convert ' + req.query.img + ' /tmp/out.png';\n  exec(cmd, () => res.send('done'));\n해당 코드는 critical1_cmd_injection.js의 6~7행에 위치한다. 수정이 필요하다.",
+      "fix_code": "// 안전한 수정: execFile 사용 및 입력 검증 추가\nconst path = require('path');\nconst { execFile } = require('child_process');\n\napp.get('/thumb', (req, res) => {\n  const img = req.query.img;\n  // 기본 입력 검증: 비허용 문자 또는 절대 경로/상위 디렉토리 접근 금지\n  if (!img || /[\\0-\\31<>:\\\"|?*]/.test(img) || path.isAbsolute(img)) {\n    return res.status(400).send('Invalid image');\n  }\n  const imgPath = path.join('/var/images', path.basename(img));\n  execFile('convert', [imgPath, '/tmp/out.png'], (err) => {\n    if (err) {\n      return res.status(500).send('error');\n    }\n    res.send('done');\n  });\n});",
+      "severity": "Critical",
+      "file_path": "critical1_cmd_injection.js",
+      "start_line": 6,
+      "end_line": 7,
+      "confidence": 0.87,
+      "display_meta": {
+        "severity_color": "#FF0000",
+        "highlight_lines": [
+          6,
+          7
+        ],
+        "fix_color": "#1E90FF"
+      }
+    }
+  ],
+  "summary": {
+    "totalIssues": 1,
+    "highSeverity": 1,
+    "recommendation": "High 등급 취약점을 우선적으로 수정하세요."
+  },
+  "generatedAt": "2025-12-04T03:38:16.340Z"
+}

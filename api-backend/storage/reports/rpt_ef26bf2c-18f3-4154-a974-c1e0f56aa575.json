@@ -1,0 +1,91 @@
+{
+  "id": "rpt_ef26bf2c-18f3-4154-a974-c1e0f56aa575",
+  "scanId": "scan_a53884dd-f2af-4487-9a5f-c32c9290c25d",
+  "projectId": "prj_e2702f83-0f14-4974-afe3-5c8993258b6b",
+  "userId": "usr_af89c19c-e6cb-4a89-bac0-a78b8287a85d",
+  "issues": [
+    {
+      "id": "ISSUE-001-arbitrary-file-read",
+      "name": "임의 파일 읽기 취약점 (Path traversal / arbitrary file read)",
+      "description": "문제 코드 예시:\n  String path = exchange.getRequestURI().getQuery().replace(\"path=\", \"\");\n  byte[] data = Files.readAllBytes(Path.of(path));\n위 코드는 사용자 제어 입력(path)을 검증하지 않고 그대로 파일 시스템에 전달하므로 경로 탈출(path traversal) 및 임의 파일 열람이 가능합니다.\n위험: /etc/passwd, 애플리케이션 구성 파일, 비밀 토큰 등 민감 정보 노출(CWE-22, OWASP A03). 또한 권한 검사 없음으로 모든 사용자에게 노출됩니다.",
+      "fix_code": "// Preconditions: create directory ./public with allowed files or adjust BASE_DIR\nimport com.sun.net.httpserver.HttpServer;\nimport java.io.*;\nimport java.net.InetSocketAddress;\nimport java.nio.file.*;\n\npublic class FileServe9 {\n    public static void main(String[] args) throws Exception {\n        Path BASE_DIR = Paths.get(\"./public\").toRealPath(); // 안전한 기본 디렉터리\n        HttpServer server = HttpServer.create(new InetSocketAddress(8309, 0));\n        server.createContext(\"/file9\", exchange -> {\n            String query = exchange.getRequestURI().getQuery();\n            if (query == null) { exchange.sendResponseHeaders(400, -1); exchange.close(); return; }\n            String value = null;\n            for (String p : query.split(\"&\")) if (p.startsWith(\"path=\")) { value = p.substring(5); break; }\n            if (value == null || value.isEmpty()) { exchange.sendResponseHeaders(400, -1); exchange.close(); return; }\n            Path requested;\n            try {\n                requested = BASE_DIR.resolve(value).normalize().toRealPath();\n            } catch (IOException ex) {\n                exchange.sendResponseHeaders(404, -1); exchange.close(); return;\n            }\n            if (!requested.startsWith(BASE_DIR)) { exchange.sendResponseHeaders(403, -1); exchange.close(); return; }\n            long MAX_SIZE = 10L * 1024 * 1024; // 10MB limit\n            try {\n                long size = Files.size(requested);\n                if (size > MAX_SIZE) { exchange.sendResponseHeaders(413, -1); exchange.close(); return; }\n                exchange.sendResponseHeaders(200, size);\n                try (InputStream is = Files.newInputStream(requested);\n                     OutputStream os = exchange.getResponseBody()) {\n                    byte[] buf = new byte[8192]; int r;\n                    while ((r = is.read(buf)) != -1) os.write(buf, 0, r);\n                }\n            } catch (IOException e) {\n                exchange.sendResponseHeaders(500, -1);\n            } finally { exchange.close(); }\n        });\n        server.start();\n    }\n}\n",
+      "severity": "Critical",
+      "file_path": "FileServe9.java",
+      "start_line": 10,
+      "end_line": 12,
+      "confidence": 0.95,
+      "exploit_example": "비파괴적 예시: curl \"http://localhost:8309/file9?path=/etc/passwd\" — 응답으로 서버가 /etc/passwd 내용을 반환하면 취약함(읽기 전용 확인 목적).",
+      "display_meta": {
+        "severity_color": "#ff0000",
+        "highlight_lines": [
+          10,
+          12
+        ],
+        "fix_color": "#1E90FF"
+      }
+    },
+    {
+      "id": "ISSUE-002-null-query-npe",
+      "name": "요청 쿼리 검증 없음 — NullPointerException 가능",
+      "description": "문제 코드 예시:\n  String path = exchange.getRequestURI().getQuery().replace(\"path=\", \"\");\nexchange.getRequestURI().getQuery()가 null일 경우 replace 호출 시 NPE가 발생하여 핸들러가 예외로 종료될 수 있습니다.\n위험: 서비스 가용성 저하(DoS) 및 예외로 인한 정보 누출(스택트레이스) 가능.",
+      "fix_code": "// 안전한 쿼리 검증 예시: null 체크 및 파라미터 파싱\nString query = exchange.getRequestURI().getQuery();\nif (query == null) {\n    exchange.sendResponseHeaders(400, -1);\n    exchange.close();\n    return;\n}\nString path = null;\nfor (String part : query.split(\"&\")) {\n    if (part.startsWith(\"path=\")) { path = part.substring(5); break; }\n}\nif (path == null || path.isEmpty()) {\n    exchange.sendResponseHeaders(400, -1);\n    exchange.close();\n    return;\n}\n",
+      "severity": "Medium",
+      "file_path": "FileServe9.java",
+      "start_line": 10,
+      "end_line": 10,
+      "confidence": 0.8,
+      "display_meta": {
+        "severity_color": "#FFA500",
+        "highlight_lines": [
+          10,
+          10
+        ],
+        "fix_color": "#1E90FF"
+      }
+    },
+    {
+      "id": "ISSUE-003-no-authz",
+      "name": "인증/인가 미실시 — 공개된 파일 접근 허용",
+      "description": "문제 코드 예시:\n  server.createContext(\"/file9\", exchange -> { ... });\n핸들러가 모든 요청을 인증 없이 처리하여 누구나 파일을 요청·열람할 수 있습니다.\n위험: 내부 파일 접근, 민감 정보 유출, 권한 없는 파일 열람이 가능(OWASP A05 / Broken Access Control).",
+      "fix_code": "// 최소 샘플: 간단한 토큰 기반 접근 제어(프로덕션에서는 OAuth/JWT, mTLS 등을 사용하세요)\nString auth = exchange.getRequestHeaders().getFirst(\"Authorization\");\nif (auth == null || !auth.equals(\"Bearer REPLACE_ME_TOKEN\")) {\n    exchange.getResponseHeaders().add(\"WWW-Authenticate\", \"Bearer realm=\\\"files\\\"\");\n    exchange.sendResponseHeaders(401, -1);\n    exchange.close();\n    return;\n}\n// 이후에 파일 처리 로직 실행",
+      "severity": "High",
+      "file_path": "FileServe9.java",
+      "start_line": 9,
+      "end_line": 15,
+      "confidence": 0.8,
+      "display_meta": {
+        "severity_color": "#FF4500",
+        "highlight_lines": [
+          9,
+          15
+        ],
+        "fix_color": "#1E90FF"
+      }
+    },
+    {
+      "id": "ISSUE-004-unbounded-read-dos",
+      "name": "readAllBytes 사용으로 인한 메모리 과다 사용(DoS 가능)",
+      "description": "문제 코드 예시:\n  byte[] data = Files.readAllBytes(Path.of(path));\nFiles.readAllBytes는 파일 전체를 메모리에 로드하므로 큰 파일 요청 시 OOM 또는 서비스 불안정(DoS)을 초래할 수 있습니다.\n권장: 스트리밍(입출력 버퍼)로 전송하고 파일 크기 제한을 적용할 것.",
+      "fix_code": "// 스트리밍 전송 및 크기 제한 예시\nlong MAX_SIZE = 10L * 1024 * 1024; // 10MB\nlong size = Files.size(requested);\nif (size > MAX_SIZE) { exchange.sendResponseHeaders(413, -1); exchange.close(); return; }\nexchange.sendResponseHeaders(200, size);\ntry (InputStream is = Files.newInputStream(requested);\n     OutputStream os = exchange.getResponseBody()) {\n    byte[] buf = new byte[8192]; int r;\n    while ((r = is.read(buf)) != -1) os.write(buf, 0, r);\n}\n",
+      "severity": "Medium",
+      "file_path": "FileServe9.java",
+      "start_line": 11,
+      "end_line": 11,
+      "confidence": 0.75,
+      "display_meta": {
+        "severity_color": "#FFA500",
+        "highlight_lines": [
+          11,
+          11
+        ],
+        "fix_color": "#1E90FF"
+      }
+    }
+  ],
+  "summary": {
+    "totalIssues": 4,
+    "highSeverity": 2,
+    "recommendation": "High 등급 취약점을 우선적으로 수정하세요."
+  },
+  "generatedAt": "2025-12-01T08:22:07.399Z"
+}

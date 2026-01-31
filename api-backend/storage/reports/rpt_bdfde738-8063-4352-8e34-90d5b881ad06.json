@@ -1,0 +1,34 @@
+{
+  "id": "rpt_bdfde738-8063-4352-8e34-90d5b881ad06",
+  "scanId": "scan_d5a41383-c937-4030-bccd-ef2a5cba8717",
+  "projectId": "prj_cf61e847-ff86-4c79-97c0-482ca4bb690f",
+  "userId": "usr_5b401f79-3178-4823-b709-46f1127316df",
+  "issues": [
+    {
+      "id": "ISSUE-001",
+      "name": "Missing validation of event delta / predicted_delta and timestamps (input sanitization)",
+      "description": "Relevant snippet from the test file (shows how EventInfo is constructed and uses predicted_delta):\n\n  void SyntheticTouchScrollBegin(base::TimeTicks event_time,\n                                 base::TimeTicks frame_time,\n                                 float delta,\n                                 float predicted_delta = 0) {\n    AverageLagTracker::EventInfo event_info(\n        delta, predicted_delta != 0 ? predicted_delta : delta, event_time,\n        AverageLagTracker::EventType::kScrollbegin);\n\nRisk: The unit test implies EventInfo (and ultimately AverageLagTracker::AddScrollEventInFrame) will process externally-controllable floats (delta, predicted_delta) and timestamps. There is no validation visible here: non-finite values (NaN/Inf), extremely large magnitudes, negative/illogical timestamps (finish earlier than event), or out-of-order timestamps could lead to numeric issues, histogram bucket pollution, resource exhaustion, incorrect metrics, or crashes in production. Treating all external inputs as attacker-controlled (per guideline) makes absence of sanitization a potential vulnerability (e.g., DoS via extremely large deltas or incorrect time values).",
+      "fix_code": "// Fix: validate inputs before processing. Precondition: include <cmath> and this patch should be applied in AverageLagTracker::AddScrollEventInFrame or at EventInfo construction site.\n\nvoid AverageLagTracker::AddScrollEventInFrame(AverageLagTracker::EventInfo event_info) {\n  // Defensive checks: reject non-finite numeric inputs\n  if (!std::isfinite(event_info.delta) || !std::isfinite(event_info.predicted_delta))\n    return;  // drop malformed event\n\n  // Clamp / reject unreasonably large deltas to avoid histogram / numeric abuse\n  const float kMaxReasonableDelta = 1e6f; // 1,000,000 pixels as an application-level cap\n  if (std::fabs(event_info.delta) > kMaxReasonableDelta ||\n      std::fabs(event_info.predicted_delta) > kMaxReasonableDelta)\n    return;\n\n  // Ensure timestamps are sensible: finish_timestamp must not be earlier than event_time\n  if (!event_info.finish_timestamp.is_null() &&\n      event_info.finish_timestamp < event_info.event_time)\n    return;\n\n  // Optionally: ignore events that are obviously out-of-order relative to last seen\n  // if (event_info.event_time <= last_processed_event_time)\n  //   return;\n\n  // Existing processing continues here...\n  OriginalAddScrollEventInFrame(std::move(event_info));\n}\n",
+      "severity": "Medium",
+      "file_path": null,
+      "start_line": null,
+      "end_line": null,
+      "confidence": 0.3,
+      "exploit_example": "Non-destructive repro: send a sequence of events where predicted_delta = 1e9 or predicted_delta = NAN (if supported) and finish_timestamp < event_time. Observe histogram buckets being populated with extreme values or the tracker dropping/ignoring entries; this is read-only testing of metrics behaviour.",
+      "display_meta": {
+        "severity_color": "#FFA500",
+        "fix_color": "#1E90FF",
+        "highlight_lines": [
+          1,
+          8
+        ]
+      }
+    }
+  ],
+  "summary": {
+    "totalIssues": 1,
+    "highSeverity": 0,
+    "recommendation": "발견된 취약점이 적습니다. 기본 보안 점검을 계속 유지하세요."
+  },
+  "generatedAt": "2025-11-28T14:50:49.665Z"
+}

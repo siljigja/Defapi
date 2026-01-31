@@ -1,0 +1,34 @@
+{
+  "id": "rpt_69e6b099-2db7-441d-8f75-2aedd1010447",
+  "scanId": "scan_336e6377-b30d-4371-b316-9d73113b58b1",
+  "projectId": "prj_9f8c59f4-cabb-49c4-90a4-66e964fdd1a6",
+  "userId": "usr_3ad07c53-3785-4b7b-8809-f38cf110dbed",
+  "issues": [
+    {
+      "id": "SQLI-001",
+      "name": "동적 SQL 문자열 보간으로 인한 SQL 인젝션 취약점",
+      "description": "외부 입력(sys.argv[1], sys.argv[2])를 문자열 보간(f-string)으로 직접 SQL 쿼리에 삽입하여 SQL 인젝션이 가능하다. 이로 인해 데이터 노출/수정, 인증 우회 등의 위험이 존재한다. 취약 쿼리 예: query = f\"SELECT * FROM users WHERE name='{sys.argv[1]}' AND pass='{sys.argv[2]}'\".",
+      "fix_code": "# 전제: 이미 DB 커넥션과 cursor가 존재한다고 가정\nquery = \"SELECT * FROM users WHERE name=? AND pass=?\"\ncursor.execute(query, (sys.argv[1], sys.argv[2]))",
+      "severity": "High",
+      "file_path": "high1_sql_injection.py",
+      "start_line": 4,
+      "end_line": 4,
+      "confidence": 0.92,
+      "exploit_example": "읽기 전용의 예시: 사용자가 name에 ' OR '1'='1 를 넣는 경우를 텍스트로만 표현한다. 이 payload는 실제 실행 시도 없이 설명용으로만 제시된다.",
+      "display_meta": {
+        "severity_color": "#ff0000",
+        "highlight_lines": [
+          4,
+          4
+        ],
+        "fix_color": "#4f8bf4"
+      }
+    }
+  ],
+  "summary": {
+    "totalIssues": 1,
+    "highSeverity": 1,
+    "recommendation": "High 등급 취약점을 우선적으로 수정하세요."
+  },
+  "generatedAt": "2025-12-04T01:51:42.152Z"
+}

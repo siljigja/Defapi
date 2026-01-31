@@ -1,0 +1,33 @@
+{
+  "id": "rpt_c10e7051-817a-4780-af51-0349f7e190f5",
+  "scanId": "scan_1f625c7a-a22c-4805-9fd6-5722d7db95db",
+  "projectId": "prj_cf61e847-ff86-4c79-97c0-482ca4bb690f",
+  "userId": "usr_5b401f79-3178-4823-b709-46f1127316df",
+  "issues": [
+    {
+      "id": "ISSUE-SSRF-001",
+      "name": "SSRF 취약점: 검증 없는 외부 URL 요청",
+      "description": "경로 /fetch에서 req.query.url를 http.get으로 직접 사용합니다. 이로 인해 SSRF 취약점이 발생하며 공격자가 제어하는 URL로 외부 요청이 수행될 수 있습니다. 내부 네트워크에 대한 악용 가능성 및 서비스 영향이 우려됩니다.",
+      "fix_code": "// SSRF mitigate: validate target URL and restrict allowed hosts before outbound request\napp.get('/fetch', (req, res) => {\n  const targetUrl = req.query.url;\n  try {\n    const parsed = new URL(targetUrl);\n    if (!['http:', 'https:'].includes(parsed.protocol)) {\n      return res.status(400).send('invalid protocol');\n    }\n    const ALLOWED_HOSTS = ['example.com', 'api.example.org']; // update as needed\n    if (!ALLOWED_HOSTS.includes(parsed.hostname)) {\n      return res.status(400).send('host not allowed');\n    }\n    http.get(targetUrl, upstream => {\n      upstream.pipe(res);\n    }).on('error', () => res.status(500).send('fail'));\n  } catch (e) {\n    res.status(400).send('invalid url');\n  }\n});",
+      "severity": "High",
+      "file_path": "critical3_ssrf.js",
+      "start_line": 5,
+      "end_line": 9,
+      "confidence": 0.85,
+      "display_meta": {
+        "severity_color": "#ff4d4f",
+        "highlight_lines": [
+          5,
+          9
+        ],
+        "fix_color": "#3b82f6"
+      }
+    }
+  ],
+  "summary": {
+    "totalIssues": 1,
+    "highSeverity": 1,
+    "recommendation": "High 등급 취약점을 우선적으로 수정하세요."
+  },
+  "generatedAt": "2025-12-05T03:03:39.713Z"
+}

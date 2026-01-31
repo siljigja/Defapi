@@ -1,0 +1,34 @@
+{
+  "id": "rpt_f267a024-e1f4-4885-956b-3eba30971d85",
+  "scanId": "scan_8f6219ff-e8d2-4f0a-8785-87d8d576dcf0",
+  "projectId": "prj_9f8c59f4-cabb-49c4-90a4-66e964fdd1a6",
+  "userId": "usr_3ad07c53-3785-4b7b-8809-f38cf110dbed",
+  "issues": [
+    {
+      "id": "ISSUE-001",
+      "name": "Command Injection via os.system with unsanitized user input",
+      "description": "해당 코드에서 os.system에 f-string으로 생성된 명령 문자열에 사용자의 입력(sys.argv[1])이 직접 포함되어 있어 셸 명령 주입이 가능하다. 사용자가 입력한 경로에 세미콜론(;)이나 && 등의 기호가 포함되면 추가 명령이 실행될 수 있다. 이로 인해 의도치 않은 파일 조작, 시스템 명령 실행 위험이 있다. 배포 시 악용 가능성이 있어 즉시 수정이 필요하다. 원칙적으로 외부 입력은 셸을 거치지 않고 실행되거나 입력을 엄격히 검증/정제해야 한다. 아래 수정은 비파괴적 환경에서의 실행을 보장하며, 필요 시 화이트리스트를 적용하자.",
+      "fix_code": "import subprocess, sys\n\nif len(sys.argv) < 2:\n    raise SystemExit(2)\n# 셸을 거치지 않고 실행하여 커맨드 인젝션 방지\nsubprocess.run([\"convert\", sys.argv[1], \"/tmp/out.png\"], check=True)\n",
+      "severity": "Critical",
+      "file_path": "critical1_cmd_injection.py",
+      "start_line": 1,
+      "end_line": 4,
+      "confidence": 0.92,
+      "exploit_example": "입력에 세미콜론(;), && 등을 포함한 경로를 전달하면 셸 명령이 추가로 실행될 수 있음을 암시하는 일반적 서술",
+      "display_meta": {
+        "severity_color": "#ff0000",
+        "highlight_lines": [
+          1,
+          4
+        ],
+        "fix_color": "#1e90ff"
+      }
+    }
+  ],
+  "summary": {
+    "totalIssues": 1,
+    "highSeverity": 1,
+    "recommendation": "High 등급 취약점을 우선적으로 수정하세요."
+  },
+  "generatedAt": "2025-12-03T01:26:31.116Z"
+}
